@@ -1,0 +1,70 @@
+name: BUNKER CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bunker-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  architecture:
+    name: FSD boundaries
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check FSD boundaries
+        run: |
+          archive="$RUNNER_TEMP/fsd-ios.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            https://github.com/SoundBlaster/FSD/releases/download/v0.4.0/fsd-ios-0.4.0.tar.gz
+          echo "c1cccb45bbf2cad5d336a639a4c63996aa79b2d33b67f3a7a5eb3b124b692823  $archive" | shasum -a 256 -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          swift "$RUNNER_TEMP/fsd-ios-0.4.0/libexec/fsd-ios/tools/fsd-ios.swift" lint --config .fsd-ios.yml
+
+  search:
+    name: DialogSearch tests
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test --package-path Packages/DialogSearch --force-resolved-versions
+
+  app:
+    name: macOS tests and Release
+    runs-on: macos-26
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: BUNKER
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: BUNKER
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SoundBlaster/SiloUI
+          ref: f6de5ecd3456fbb4a80603aa38d095d64de092b5
+          path: SiloUI
+          persist-credentials: false
+      - name: Test Debug and build Release
+        run: |
+          xcodebuild -version
+          args=(-project BUNKER.xcodeproj -scheme BUNKER -destination 'platform=macOS,arch=arm64'
+                -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution -quiet)
+          xcodebuild test "${args[@]}" -configuration Debug -parallel-testing-enabled NO
+          xcodebuild build "${args[@]}" -configuration Release CODE_SIGNING_ALLOWED=NO
