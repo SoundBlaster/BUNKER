@@ -6,6 +6,7 @@ struct Results: View {
     let selected: UUID?
     let term: String
     let select: (Hit) -> Void
+    @Binding var visibleRows: Int
     @State private var hovered: UUID?
 
     var body: some View {
@@ -21,6 +22,10 @@ struct Results: View {
                                 .id(hit.id)
                         }
                     }
+                    .scrollTargetLayout()
+                }
+                .onScrollTargetVisibilityChange(idType: UUID.self, threshold: 0.5) { ids in
+                    if !ids.isEmpty { visibleRows = ids.count }
                 }
                 .onChange(of: selected) {
                     if let selected { reader.scrollTo(selected) }

@@ -1,12 +1,38 @@
 import DialogSearch
 import SwiftUI
 
+struct ReadingCommand: Equatable {
+    enum Action: Equatable { case line(Int), page(Int), edge(Int), match(Int), message(Int) }
+    let id = UUID()
+    let action: Action
+}
+
 struct Reader: View {
+    private struct Viewport: Equatable {
+        var top: CGFloat = 0
+        var height: CGFloat = 0
+        var bottom: CGFloat = 0
+
+        func offset(for action: ReadingCommand.Action) -> CGFloat? {
+            let delta: CGFloat
+            switch action {
+            case .line(let direction): delta = CGFloat(direction) * 26
+            case .page(let direction): delta = CGFloat(direction) * max(26, height - 44)
+            default: return nil
+            }
+            return min(bottom, max(0, top + delta))
+        }
+    }
     let hit: Hit
     let transcript: Transcript
     let plan: ReadingPlan
     let term: String
+    let command: ReadingCommand?
     @State private var current: Int?
+    @State private var selectedMessage: Int?
+    @State private var firstVisible = 0
+    @State private var position = ScrollPosition()
+    @State private var viewport = Viewport()
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -48,9 +74,11 @@ struct Reader: View {
             .padding(.vertical, 14)
             Panel.rule.frame(height: 1)
             ScrollViewReader { proxy in
-                if !term.isEmpty {
+                if !term.isEmpty || selectedMessage != nil {
                     HStack(spacing: 4) {
-                        if hit.messageIndex != nil, plan.anchor == nil, current == nil {
+                        if let selectedMessage {
+                            Text("Сообщение \(selectedMessage + 1) / \(transcript.messages.count)")
+                        } else if hit.messageIndex != nil, plan.anchor == nil, current == nil {
                             Text("Ветка переписки изменилась").foregroundStyle(Panel.amber)
                         } else if hit.role == "title" && current == nil {
                             Text("Совпадение в заголовке")
@@ -62,6 +90,7 @@ struct Reader: View {
                         Spacer()
                         Tool(symbol: "arrow.up.to.line", label: "В начало") {
                             current = nil
+                            selectedMessage = nil
                             proxy.scrollTo(0, anchor: .top)
                         }
                         Tool(symbol: "chevron.up", label: "Предыдущий фрагмент") { jump(-1, proxy) }
@@ -85,7 +114,33 @@ struct Reader: View {
                                 message(block).id(block.id)
                             }
                         }
+                        .scrollTargetLayout()
                         .padding(.bottom, 18)
+                    }
+                    .scrollPosition($position)
+                    .onScrollTargetVisibilityChange(idType: Int.self, threshold: 0.1) { ids in
+                        if let first = ids.min() { firstVisible = first }
+                    }
+                    .onScrollPhaseChange { _, phase in
+                        if phase == .interacting { selectedMessage = nil }
+                    }
+                    .onScrollGeometryChange(for: Viewport.self) { geometry in
+                        Viewport(top: geometry.visibleRect.minY, height: geometry.visibleRect.height,
+                                 bottom: max(0, geometry.contentSize.height - geometry.visibleRect.height))
+                    } action: { _, value in viewport = value }
+                    .onChange(of: command) {
+                        guard let command else { return }
+                        switch command.action {
+                        case .match(let direction): jump(direction, proxy)
+                        case .message(let direction): stepMessage(direction, proxy)
+                        case .edge(let direction):
+                            current = nil
+                            selectedMessage = nil
+                            position.scrollTo(edge: direction < 0 ? .top : .bottom)
+                        case .line, .page:
+                            selectedMessage = nil
+                            if let y = viewport.offset(for: command.action) { position.scrollTo(y: y) }
+                        }
                     }
                     .accessibilityIdentifier("reader")
                     .onAppear {
@@ -101,18 +156,29 @@ struct Reader: View {
         .overlay { Rectangle().strokeBorder(Panel.rule).allowsHitTesting(false) }
     }
 
+    private func stepMessage(_ direction: Int, _ proxy: ScrollViewProxy) {
+        guard plan.blocks.indices.contains(firstVisible) else { return }
+        let from = selectedMessage ?? plan.blocks[firstVisible].index
+        let target = min(transcript.messages.count - 1, max(0, from + direction))
+        guard let block = plan.blocks.first(where: { $0.index == target }) else { return }
+        selectedMessage = target
+        proxy.scrollTo(block.id, anchor: .top)
+    }
+
     private func jump(_ direction: Int, _ proxy: ScrollViewProxy) {
         let count = plan.matches.count
         guard count > 0 else { return }
         let index = ((current ?? (direction == 1 ? -1 : 0)) + direction + count) % count
         current = index
+        selectedMessage = nil
         proxy.scrollTo(plan.matches[index], anchor: .top)
     }
 
     private func message(_ block: ReadingPlan.Block) -> some View {
         let message = transcript.messages[block.index]
         let color = message.role == "user" ? Panel.mint : Panel.blue
-        let active = current.map { plan.matches.indices.contains($0) && plan.matches[$0] == block.id } ?? false
+        let match = current.map { plan.matches.indices.contains($0) && plan.matches[$0] == block.id } ?? false
+        let active = selectedMessage.map { block.index == $0 } ?? match
         return VStack(alignment: .leading, spacing: 0) {
             if block.first {
                 HStack(spacing: 9) {

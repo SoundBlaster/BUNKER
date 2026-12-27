@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import DialogSearch
 import SiloComponents
 import SwiftUI
@@ -6,7 +7,18 @@ import SwiftUI
 struct ArchivePage: View {
     @State private var model = ArchiveModel()
     @State private var started = false
-    @FocusState private var typing: Bool
+    @State private var navigation = ArchiveNavigation()
+    @State private var menus = [ArchiveNavigation.Filter: UUID]()
+    @State private var reading: ReadingCommand?
+    @State private var visibleRows = 6
+    @FocusState private var focused: ArchiveNavigation.Pane?
+    private var typing: Bool { focused == .query }
+    private var content: ArchiveNavigation.Content {
+        guard model.inventory != nil else { return .empty }
+        if model.searching || model.displayed != model.request { return .pending }
+        guard model.selected != nil else { return .empty }
+        return model.readError == nil ? .ready : .resultsOnly
+    }
     @AppStorage("archiveDirectory") private var saved = ""
 
     var body: some View {
@@ -14,7 +26,10 @@ struct ArchivePage: View {
             Masthead(inventory: model.inventory, choose: choose, reload: reload)
             Rail()
             searchBar.padding(.top, 14).padding(.bottom, 10)
-            FilterBar(model: model)
+            FilterBar(model: model, cursor: navigation.pane == .filters ? navigation.filter : nil, activation: menus)
+                .focusable(interactions: .edit)
+                .focusEffectDisabled()
+                .focused($focused, equals: .filters)
                 .disabled(model.inventory == nil)
                 .padding(.bottom, 14)
             workspace
@@ -26,17 +41,33 @@ struct ArchivePage: View {
         .background(Panel.base.ignoresSafeArea())
         .ignoresSafeArea(.container, edges: .top)
         .tint(Panel.mint)
+        .disabled(navigation.help)
+        .allowsHitTesting(!navigation.help)
+        .accessibilityHidden(navigation.help)
+        .overlay {
+            if navigation.help { KeyboardHelp { navigation.help = false } }
+        }
+        .background { WindowKeys(handle: handleKey).frame(width: 0, height: 0) }
         .onAppear(perform: start)
+        .onChange(of: navigation.pane) { focused = navigation.pane }
+        .onChange(of: focused) {
+            if focused == .query { navigation.focus(.query) }
+        }
+        .onChange(of: content) {
+            navigation.reconcile(content: content)
+            if content == .ready || content == .resultsOnly { focused = navigation.pane }
+        }
+        .onChange(of: navigation.help) { if !navigation.help { focused = navigation.pane } }
+        .onChange(of: model.request.hasFilters) {
+            if !model.request.hasFilters && navigation.filter == .reset { navigation.filter = .project }
+        }
         .onChange(of: model.request) { model.search(debounce: true) }
         .onChange(of: model.inventory != nil) {
             guard model.inventory != nil, let folder = model.folder else { return }
-            typing = true
+            focusSearch()
             if !ProcessInfo.processInfo.arguments.contains("--temporary") {
                 saved = folder.path
             }
-        }
-        .background {
-            Button("Поиск") { typing = true }.keyboardShortcut("f").hidden()
         }
     }
 
@@ -50,14 +81,11 @@ struct ArchivePage: View {
                     .font(.system(size: 18, weight: .medium, design: .monospaced))
                     .textFieldStyle(.plain).focusEffectDisabled()
                     .foregroundStyle(Panel.light)
-                    .focused($typing)
+                    .focused($focused, equals: .query)
                     .accessibilityIdentifier("query")
-                    .onSubmit { model.search() }
-                    .onExitCommand { model.request.query = "" }
-                    .onKeyPress(.upArrow) { model.step(-1); return .handled }
-                    .onKeyPress(.downArrow) { model.step(1); return .handled }
+                    .onSubmit { submit() }
                 if !model.request.query.isEmpty {
-                    Tool(symbol: "xmark", label: "Очистить запрос") { model.request.query = ""; typing = true }
+                    Tool(symbol: "xmark", label: "Очистить запрос") { model.request.query = ""; focusSearch() }
                 } else {
                     Text("⌘ F").foregroundStyle(Panel.dim).font(Panel.mono)
                 }
@@ -70,8 +98,8 @@ struct ArchivePage: View {
                     .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
-            .onTapGesture { typing = true }
-            Button(action: { model.search() }) {
+            .onTapGesture { focusSearch() }
+            Button(action: { submit() }) {
                 Instrument(glow: 0.28) {
                     SiloButton("НАЙТИ   ↵", id: "find", style: .filled, size: 17)
                 }
@@ -119,16 +147,30 @@ struct ArchivePage: View {
         } else {
             GeometryReader { proxy in
                 HStack(spacing: 10) {
-                    Results(hits: model.hits, selected: model.selected?.id, term: model.displayed.term, select: model.select)
-                        .frame(width: min(max(345, proxy.size.width * 0.355), 565))
-                    if let hit = model.selected, let transcript = model.transcript, let plan = model.plan {
-                        Reader(hit: hit, transcript: transcript, plan: plan, term: model.displayed.term)
-                            .id(hit.id.uuidString + ":" + model.displayed.term + ":" + String(plan.anchor ?? -1))
-                    } else if let error = model.readError {
-                        Notice(title: "Переписка недоступна", detail: error)
-                    } else {
-                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Results(hits: model.hits, selected: model.selected?.id, term: model.displayed.term, select: { hit in
+                        navigation.focus(.results)
+                        model.select(hit)
+                    }, visibleRows: $visibleRows)
+                    .frame(width: min(max(345, proxy.size.width * 0.355), 565))
+                    .focusable(interactions: .edit)
+                    .focusEffectDisabled()
+                    .focused($focused, equals: .results)
+                    .terminalFocus(navigation.pane == .results)
+                    ZStack {
+                        if let hit = model.selected, let transcript = model.transcript, let plan = model.plan {
+                            Reader(hit: hit, transcript: transcript, plan: plan, term: model.displayed.term, command: reading)
+                                .id(hit.id.uuidString + ":" + model.displayed.term + ":" + String(plan.anchor ?? -1))
+                        } else if let error = model.readError {
+                            Notice(title: "Переписка недоступна", detail: error)
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
+                    .focusable(interactions: .edit)
+                    .focusEffectDisabled()
+                    .focused($focused, equals: .reader)
+                    .terminalFocus(navigation.pane == .reader)
+                    .simultaneousGesture(TapGesture().onEnded { if content == .ready { navigation.focus(.reader) } })
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
@@ -146,7 +188,21 @@ struct ArchivePage: View {
             else if let elapsed = model.elapsed { Text("\(elapsed) мс") }
             else if model.inventory != nil { Text("Локальный архив") }
             Spacer()
-            Text("⌘F  Поиск     ↑ ↓  Диалоги     ⌘G  Фрагмент     ⌘↵  Оригинал")
+            if model.inventory != nil {
+                Text(navigation.pane.label)
+                    .foregroundStyle(Panel.base).padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(Panel.mint)
+                    .accessibilityIdentifier("focus")
+                ViewThatFits(in: .horizontal) {
+                    Text(navigation.hint)
+                    Text("Tab  Панели   ⌘K  Фильтры")
+                }
+                .lineLimit(1)
+            }
+            Button("⌘/ Клавиши") { navigation.help = true }
+                .buttonStyle(.plain)
+                .foregroundStyle(Panel.blue)
+                .accessibilityIdentifier("shortcuts")
         }
         .font(Panel.mono)
         .foregroundStyle(Panel.dim)
@@ -182,5 +238,103 @@ struct ArchivePage: View {
             model.resetFilters()
             model.open(url)
         }
+    }
+}
+
+private extension ArchivePage {
+    func focusSearch() {
+        navigation.focus(.query)
+        focused = .query
+    }
+
+    func submit() {
+        if model.displayed != model.request || model.error != nil || model.searching {
+            model.search()
+        }
+        if content.hasResults {
+            navigation.focus(.results)
+        }
+    }
+
+    func handleKey(_ event: NSEvent) -> Bool {
+        let code = Int(event.keyCode)
+        let key = ArchiveKey.resolve(code, modifiers: event.modifierFlags, in: navigation.pane)
+        if navigation.help {
+            if !event.isARepeat && (key == .help || code == kVK_Escape || code == kVK_Return || code == kVK_Space) {
+                navigation.help = false
+                return true
+            }
+            return !event.modifierFlags.contains(.command) || key != nil
+        }
+        guard let key else { return false }
+        if event.isARepeat && !key.repeats { return true }
+        if key == .help { navigation.help = true; return true }
+        guard model.inventory != nil else {
+            if !model.loading && code == kVK_Return {
+                if model.error != nil { reload() } else { choose() }
+                return true
+            }
+            return false
+        }
+        switch key {
+        case .help: break
+        case .search:
+            if typing, let editor = event.window?.firstResponder as? NSTextView, editor.isFieldEditor {
+                editor.selectAll(nil)
+            }
+            focusSearch()
+        case .clear:
+            model.request.query = ""
+        case .submit:
+            submit()
+        case .enterReader:
+            if content.hasReader { navigation.focus(.reader) }
+        case .back:
+            navigation.back(content: content)
+        case .cycle(let direction):
+            navigation.cycle(direction, content: content)
+        case .filters:
+            if navigation.pane == .filters {
+                navigation.back(content: content)
+            } else {
+                navigation.filter = .project
+                navigation.focus(.filters)
+            }
+        case .filter(let direction):
+            navigation.moveFilter(direction, canReset: model.request.hasFilters)
+        case .activateFilter:
+            let filter = navigation.filter
+            if let mode = filter.mode { model.request.mode = mode }
+            else if filter == .reset { model.resetFilters() }
+            else { menus[filter] = UUID() }
+        case .selectMode(let mode):
+            model.request.mode = mode
+            if let item = ArchiveNavigation.Filter.allCases.first(where: { $0.mode == mode }) {
+                navigation.filter = item
+            }
+        case .reset:
+            model.resetFilters()
+        case .select(let direction):
+            moveSelection(direction)
+        case .page(let direction):
+            moveSelection(direction * max(1, visibleRows - 1))
+        case .edge(let direction):
+            moveSelection(direction * model.hits.count)
+        case .read(let action):
+            if content == .ready && model.plan != nil {
+                navigation.focus(.reader)
+                reading = ReadingCommand(action: action)
+            }
+        }
+        return true
+    }
+
+    func moveSelection(_ distance: Int) {
+        guard content.hasResults && content != .pending else {
+            if navigation.pane == .query && model.searching { navigation.focus(.results) }
+            return
+        }
+        if navigation.pane == .query { navigation.focus(.results) }
+        model.step(distance)
     }
 }

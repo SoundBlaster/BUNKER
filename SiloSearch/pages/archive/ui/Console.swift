@@ -50,6 +50,7 @@ struct Masthead: View {
 
 struct ModeStrip: View {
     @Binding var mode: Request.Mode
+    let cursor: Request.Mode?
     @FocusState private var focus: String?
     @State private var pressed: String?
     private let modes: [(Request.Mode, String)] = [(.exact, "ТОЧНЫЙ"), (.semantic, "ПО СМЫСЛУ"), (.hybrid, "ГИБРИДНЫЙ")]
@@ -65,7 +66,7 @@ struct ModeStrip: View {
                 }
             }
             ZStack {
-                SiloSurface(scene: layout.scene(focusedOn: focus, pressed: pressed),
+                SiloSurface(scene: layout.scene(focusedOn: cursor?.rawValue ?? focus, pressed: pressed),
                             glow: 0.25, lines: .init(strength: 0.47))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -78,6 +79,13 @@ struct ModeStrip: View {
                     }
                 }
                 .focusEffectDisabled()
+                if let cursor, let target = layout.targets.first(where: { $0.id == cursor.rawValue }) {
+                    Rectangle().strokeBorder(Panel.amber, lineWidth: 2)
+                        .frame(width: target.frame.width, height: target.frame.height)
+                        .position(x: target.frame.midX, y: target.frame.midY)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .frame(width: 297, height: 30)
@@ -85,59 +93,57 @@ struct ModeStrip: View {
 }
 
 struct FilterBar: View {
+    typealias Filter = ArchiveNavigation.Filter
     @Bindable var model: ArchiveModel
+    let cursor: Filter?
+    let activation: [Filter: UUID]
     private let periods: [(Int, String)] = [(0, "Всё время"), (7, "7 дней"), (30, "30 дней"), (90, "90 дней"), (365, "365 дней")]
 
     var body: some View {
+        let projects = model.inventory?.projects ?? []
+        let roles = Request.Role.allCases
         HStack(spacing: 10) {
-            ModeStrip(mode: $model.request.mode)
-            dropdown(symbol: "folder", label: model.request.project ?? "Все проекты", active: model.request.project != nil) {
-                Button("Все проекты") { model.request.project = nil }
-                Divider()
-                ForEach(model.inventory?.projects ?? [], id: \.self) { title in
-                    Button(title) { model.request.project = title }
-                }
+            ModeStrip(mode: $model.request.mode, cursor: cursor?.mode)
+            dropdown(.project, label: "Проект", symbol: "folder", options: ["Все проекты"] + projects,
+                     selection: model.request.project.flatMap { projects.firstIndex(of: $0) }.map { $0 + 1 } ?? 0) { index in
+                model.request.project = index == 0 ? nil : projects[index - 1]
             }
-            dropdown(symbol: "person", label: model.request.role == .any ? "Все авторы" : Panel.role(model.request.role.rawValue),
-                     active: model.request.role != .any) {
-                ForEach(Request.Role.allCases, id: \.self) { role in
-                    Button(role == .any ? "Все авторы" : Panel.role(role.rawValue)) { model.request.role = role }
-                }
-            }
-            .frame(width: 162)
-            .help("Искать в сообщениях автора или в заголовках. Применяется при вводе запроса.")
-            dropdown(symbol: "calendar", label: periods.first { $0.0 == model.days }?.1 ?? "Всё время", active: model.days != 0) {
-                ForEach(periods, id: \.0) { n, title in
-                    Button(title) { model.setPeriod(n) }
-                }
-            }
-            .frame(width: 150)
+            dropdown(.role, label: "Автор", symbol: "person",
+                     options: roles.map { $0 == .any ? "Все авторы" : Panel.role($0.rawValue) },
+                     selection: roles.firstIndex(of: model.request.role) ?? 0) { model.request.role = roles[$0] }
+                .frame(width: 162)
+                .help("Искать в сообщениях автора или в заголовках. Применяется при вводе запроса.")
+            dropdown(.period, label: "Период", symbol: "calendar", options: periods.map(\.1),
+                     selection: periods.firstIndex { $0.0 == model.days } ?? 0) { model.setPeriod(periods[$0].0) }
+                .frame(width: 150)
             Tool(symbol: "line.3.horizontal.decrease.circle", label: "Сбросить фильтры") {
                 model.resetFilters()
             }
             .disabled(!model.request.hasFilters)
             .opacity(model.request.hasFilters ? 1 : 0.38)
+            .terminalFocus(cursor == .reset)
         }
     }
 
-    private func dropdown<Content: View>(symbol: String, label: String, active: Bool, @ViewBuilder items: () -> Content) -> some View {
-        Menu(content: items) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol).font(.system(size: 12))
-                Text(label).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.down").font(.system(size: 10))
-            }
-            .padding(.horizontal, 11)
-            .frame(height: 30)
-            .foregroundStyle(active ? Panel.amber : Panel.body)
-            .background(Panel.well)
-            .overlay { Rectangle().strokeBorder(active ? Panel.amber : Panel.rule) }
-            .contentShape(Rectangle())
+    private func dropdown(_ key: Filter, label: String, symbol: String, options: [String], selection: Int,
+                          select: @escaping (Int) -> Void) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 12))
+            Text(options[selection]).font(.system(size: 14, weight: .medium)).lineLimit(1)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.down").font(.system(size: 10))
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .accessibilityLabel(label)
+        .padding(.horizontal, 11)
+        .frame(height: 30)
+        .foregroundStyle(selection != 0 ? Panel.amber : Panel.body)
+        .background(Panel.well)
+        .accessibilityHidden(true)
+        .overlay {
+            Rectangle().strokeBorder(selection != 0 ? Panel.amber : Panel.rule)
+            OptionMenu(label: label, options: options, selection: selection,
+                       activation: activation[key], select: select)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .terminalFocus(cursor == key)
     }
 }
