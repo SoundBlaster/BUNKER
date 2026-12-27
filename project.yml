@@ -1,0 +1,70 @@
+name: BUNKER
+options:
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+packages:
+  DialogSearch:
+    path: Packages/DialogSearch
+  SiloCore:
+    path: ../SiloUI/Packages/SiloCore
+  SiloCanvas:
+    path: ../SiloUI/Packages/SiloCanvas
+  SiloZeroKit:
+    path: ../SiloUI/Packages/SiloZeroKit
+  SiloPhosphor:
+    path: ../SiloUI/Packages/SiloPhosphor
+  SiloComponents:
+    path: ../SiloUI/Packages/SiloComponents
+  SiloInteraction:
+    path: ../SiloUI/Packages/SiloInteraction
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_APP_SANDBOX: NO
+targets:
+  BUNKER:
+    type: application
+    platform: macOS
+    sources:
+      - path: BUNKER
+      - path: Resources/AppIcon.icon
+        buildPhase: resources
+    dependencies:
+      - package: DialogSearch
+      - package: SiloCore
+      - package: SiloComponents
+      - package: SiloCanvas
+      - package: SiloZeroKit
+      - package: SiloPhosphor
+      - package: SiloInteraction
+        product: SiloSwiftUI
+    settings:
+      base:
+        # Keep the existing settings domain and archive selection across the rename.
+        PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.SiloSearch
+        INFOPLIST_KEY_CFBundleDisplayName: BUNKER
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: 1
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSRemovableVolumesUsageDescription: BUNKER читает выбранную локальную копию ваших диалогов.
+  BUNKERTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [BUNKERTests]
+    dependencies:
+      - target: BUNKER
+      - package: DialogSearch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.BUNKERTests
+schemes:
+  BUNKER:
+    build:
+      targets:
+        BUNKER: all
+    test:
+      targets: [BUNKERTests]

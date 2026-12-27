@@ -1,0 +1,15 @@
+{
+  "fill": { "automatic-gradient": "extended-srgb:0.018,0.113,0.143,1.0" },
+  "groups": [
+    {
+      "name": "Search",
+      "layers": [
+        { "image-name": "Lens.svg", "name": "Lens", "glass": true },
+        { "image-name": "Lines.svg", "name": "Phosphor", "glass": false }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0.44 },
+      "translucency": { "enabled": false, "value": 0.3 }
+    }
+  ],
+  "supported-platforms": { "squares": "shared" }
+}
