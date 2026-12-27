@@ -26,15 +26,15 @@ struct Masthead: View {
             .frame(width: 121, height: 34)
             .accessibilityElement()
             .accessibilityLabel("BUNKER")
-            Text("/").foregroundStyle(Panel.mint.opacity(0.55))
-            Text("АРХИВ ДИАЛОГОВ").font(Panel.label).tracking(1.5).foregroundStyle(Panel.mint)
+            Text("/").terminalLabel(14).foregroundStyle(Panel.mint.opacity(0.55))
+            Text("АРХИВ ДИАЛОГОВ").terminalLabel(14, weight: .semibold).tracking(1.5).foregroundStyle(Panel.mint)
             Spacer()
             if let inventory {
                 HStack(spacing: 13) {
                     Text("ДИАЛОГИ  ") + Text(Panel.count(inventory.recent.count)).foregroundColor(Panel.light)
                     Text("ПРОЕКТЫ  ") + Text(Panel.count(inventory.projects.count)).foregroundColor(Panel.light)
                 }
-                .font(Panel.mono)
+                .terminalLabel()
                 .foregroundStyle(Panel.dim)
                 Divider().frame(height: 18)
             }
@@ -51,6 +51,7 @@ struct Masthead: View {
 struct ModeStrip: View {
     @Binding var mode: Request.Mode
     let cursor: Request.Mode?
+    @Environment(\.colorSchemeContrast) private var contrast
     @FocusState private var focus: String?
     @State private var pressed: String?
     private let modes: [(Request.Mode, String)] = [(.exact, "ТОЧНЫЙ"), (.semantic, "ПО СМЫСЛУ"), (.hybrid, "ГИБРИДНЫЙ")]
@@ -60,14 +61,14 @@ struct ModeStrip: View {
             let layout = SiloLayout(size: proxy.size) {
                 SiloHStack(spacing: 4) {
                     for (key, label) in modes {
-                        SiloButton(label, id: key.rawValue, label: mode == key ? label + ", выбран" : label,
-                                   style: key == mode ? .filled : .outline, size: 13).frame(height: 30)
+                        TerminalButton(title: label, id: key.rawValue, label: mode == key ? label + ", выбран" : label,
+                                       filled: key == mode, size: 13).frame(height: 30)
                     }
                 }
             }
             ZStack {
                 SiloSurface(scene: layout.scene(focusedOn: cursor?.rawValue ?? focus, pressed: pressed),
-                            glow: 0.25, lines: .init(strength: 0.47))
+                            glow: 0.25, lines: contrast == .increased ? .off : Panel.lines)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 SiloInteractionLayer(targets: layout.targets, focus: $focus, identifierPrefix: "mode.") { event in
@@ -104,16 +105,16 @@ struct FilterBar: View {
         let roles = Request.Role.allCases
         HStack(spacing: 10) {
             ModeStrip(mode: $model.request.mode, cursor: cursor?.mode)
-            dropdown(.project, label: "Проект", symbol: "folder", options: ["Все проекты"] + projects,
+            dropdown(.project, label: "Проект", symbol: "folder", options: ["ВСЕ ПРОЕКТЫ"] + projects,
                      selection: model.request.project.flatMap { projects.firstIndex(of: $0) }.map { $0 + 1 } ?? 0) { index in
                 model.request.project = index == 0 ? nil : projects[index - 1]
             }
             dropdown(.role, label: "Автор", symbol: "person",
-                     options: roles.map { $0 == .any ? "Все авторы" : Panel.role($0.rawValue) },
+                     options: roles.map { $0 == .any ? "ВСЕ АВТОРЫ" : Panel.role($0.rawValue).uppercased() },
                      selection: roles.firstIndex(of: model.request.role) ?? 0) { model.request.role = roles[$0] }
                 .frame(width: 162)
                 .help("Искать в сообщениях автора или в заголовках. Применяется при вводе запроса.")
-            dropdown(.period, label: "Период", symbol: "calendar", options: periods.map(\.1),
+            dropdown(.period, label: "Период", symbol: "calendar", options: periods.map { $0.1.uppercased() },
                      selection: periods.firstIndex { $0.0 == model.days } ?? 0) { model.setPeriod(periods[$0].0) }
                 .frame(width: 150)
             Tool(symbol: "line.3.horizontal.decrease.circle", label: "Сбросить фильтры") {
@@ -129,7 +130,7 @@ struct FilterBar: View {
                           select: @escaping (Int) -> Void) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol).font(.system(size: 12))
-            Text(options[selection]).font(.system(size: 14, weight: .medium)).lineLimit(1)
+            Text(options[selection]).terminalContent(13).lineLimit(1)
             Spacer(minLength: 0)
             Image(systemName: "chevron.down").font(.system(size: 10))
         }

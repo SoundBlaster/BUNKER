@@ -21,7 +21,8 @@ struct KeyboardHelp: View {
                 HStack {
                     Text("КЛАВИАТУРА").font(.system(size: 18, weight: .semibold, design: .monospaced))
                     Spacer()
-                    Button("Esc   Закрыть", action: close).buttonStyle(.plain).font(Panel.mono)
+                    Button("ESC   ЗАКРЫТЬ", action: close).buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 }
                 .foregroundStyle(Panel.base)
                 .padding(.horizontal, 18).frame(height: 40).background(Panel.mint)
@@ -61,7 +62,7 @@ struct KeyboardHelp: View {
                 .padding(.horizontal, 21).padding(.vertical, 14)
                 Panel.rule.frame(height: 1)
                 Text("Буквы и / работают вне поля ввода.   ⌘/   Справка")
-                    .font(Panel.mono).foregroundStyle(Panel.dim).frame(height: 34)
+                    .terminalLabel().foregroundStyle(Panel.dim).frame(height: 34)
             }
             .frame(width: 816)
             .background(Panel.well)
@@ -73,13 +74,13 @@ struct KeyboardHelp: View {
     }
 
     private func heading(_ text: String) -> some View {
-        Text(text).font(Panel.label).tracking(1.2).foregroundStyle(Panel.mint).padding(.top, 6)
+        Text(text).terminalLabel(14, weight: .semibold).tracking(1.2).foregroundStyle(Panel.mint).padding(.top, 6)
     }
 
     private func line(_ key: String, _ action: String) -> some View {
         HStack(spacing: 12) {
-            Text(key).font(Panel.mono).foregroundStyle(Panel.amber).frame(width: 95, alignment: .leading)
-            Text(action).font(.system(size: 14)).foregroundStyle(Panel.light)
+            Text(key).terminalLabel().foregroundStyle(Panel.amber).frame(width: 95, alignment: .leading)
+            Text(action).terminalLabel(13).foregroundStyle(Panel.light)
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)

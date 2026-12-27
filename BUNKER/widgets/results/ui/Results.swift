@@ -42,30 +42,29 @@ struct Results: View {
 
     private func row(_ hit: Hit, index: Int) -> some View {
         let active = hit.id == selected
-        let metadata = hit.project ?? (hit.role == nil ? "Без проекта" : Panel.role(hit.role))
+        let metadata = hit.project ?? (hit.role == nil ? "БЕЗ ПРОЕКТА" : Panel.role(hit.role).uppercased())
         return Button { select(hit) } label: {
             HStack(alignment: .top, spacing: 9) {
                 Text(String(format: "%02d", index + 1))
-                    .font(Panel.mono).foregroundStyle(active ? Panel.mint : Panel.dim)
+                    .terminalLabel().foregroundStyle(active ? Panel.mint : Panel.dim)
                     .frame(minWidth: 22, alignment: .leading)
                     .padding(.top, 3)
                 VStack(alignment: .leading, spacing: 6) {
                     MarkedText(text: hit.title, term: term)
-                        .font(.system(size: 17, weight: .semibold).width(.condensed))
+                        .terminalContent(16, weight: .semibold)
                         .foregroundStyle(active ? Panel.light : Panel.body)
                         .lineLimit(1)
                     if let snippet = hit.snippet, hit.role != "title" {
                         MarkedText(text: snippet.split(whereSeparator: \.isWhitespace).joined(separator: " "), term: term)
-                            .lineLimit(2).font(.system(size: 13)).foregroundStyle(Panel.body)
+                            .lineLimit(2).terminalContent(13, weight: .regular).foregroundStyle(Panel.body)
                             .lineSpacing(2)
                     }
                     HStack {
-                        Text(metadata).lineLimit(1)
+                        Text(metadata).lineLimit(1).terminalContent(12)
                             .foregroundStyle(active ? Panel.mint : Panel.blue)
                         Spacer(minLength: 6)
-                        Text(Panel.date(hit.updated)).foregroundStyle(Panel.dim)
+                        Text(Panel.date(hit.updated)).terminalLabel().foregroundStyle(Panel.dim).fixedSize()
                     }
-                    .font(Panel.mono)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

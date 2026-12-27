@@ -13,8 +13,7 @@ enum Panel {
     static let dim = Color(red: 0.47, green: 0.68, blue: 0.70)
     static let amber = Color(red: 1, green: 0.85, blue: 0.54)
     static let rule = mint.opacity(0.31)
-    static let mono = Font.system(size: 12, weight: .medium, design: .monospaced)
-    static let label = Font.system(size: 14, weight: .semibold).width(.condensed)
+    static let lines = GlyphLines(strength: 0.70)
 
     static func role(_ key: String?) -> String {
         switch key {
@@ -36,8 +35,68 @@ enum Panel {
     }
 }
 
+/// Keep the pattern local to the glyphs so it scrolls with the text.
+/// Native text still owns layout, selection, copying and input.
+private struct GlyphMask: View {
+    let depth: Double
+    @Environment(\.displayScale) private var scale
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        if contrast == .increased {
+            Color.white
+        } else {
+            Canvas { context, bounds in
+                // One dim pixel per period. Snap to the display grid to prevent
+                // a beat pattern between the mask and the text while scrolling.
+                let pitch = max(2, (GlyphLines.pitch * scale).rounded()) / scale
+                let full = Path(CGRect(origin: .zero, size: bounds))
+                context.fill(full, with: .color(.white.opacity(1 - depth)))
+                var bands = Path()
+                for y in stride(from: CGFloat.zero, to: bounds.height, by: pitch) {
+                    bands.addRect(CGRect(x: 0, y: y, width: bounds.width, height: pitch - 1 / scale))
+                }
+                context.fill(bands, with: .color(.white), style: FillStyle(antialiased: false))
+            }
+        }
+    }
+}
+
+extension View {
+    func terminalLabel(_ size: CGFloat = 12, weight: Font.Weight = .medium) -> some View {
+        font(.system(size: size, weight: weight, design: .monospaced))
+            .textCase(.uppercase)
+            .mask { GlyphMask(depth: Panel.lines.depth(at: size)) }
+    }
+
+    func terminalContent(_ size: CGFloat, weight: Font.Weight = .medium) -> some View {
+        let strength = weight == .regular ? 0.55 : 0.85
+        return font(.system(size: size, weight: weight, design: .monospaced))
+            .mask { GlyphMask(depth: Panel.lines.depth(at: size) * strength) }
+    }
+}
+
+/// SiloButton draws its own caption in condensed type. Keep its hit target and
+/// button geometry, and supply the terminal caption separately.
+struct TerminalButton: SiloComponent {
+    let title: String
+    let id: String
+    var label: String?
+    let filled: Bool
+    let size: CGFloat
+
+    func render(in layout: inout SiloLayout) {
+        SiloButton("", id: id, label: label ?? title, style: filled ? .filled : .outline)
+            .render(in: &layout)
+        SiloText(title.uppercased(), in: layout.bounds.insetBy(dx: 6, dy: 2), size: size,
+                 ink: filled ? .background : .phosphor, alignment: .center, font: .terminal)
+            .render(in: &layout)
+    }
+}
+
 /// The same SiloUI display list draws static instruments and actionable controls.
 struct Instrument: View {
+    @Environment(\.colorSchemeContrast) private var contrast
     let glow: Double
     let content: () -> [any SiloComponent]
 
@@ -49,7 +108,7 @@ struct Instrument: View {
     var body: some View {
         GeometryReader { proxy in
             let layout = SiloLayout(size: proxy.size) { content() }
-            SiloSurface(scene: layout.scene, glow: glow, lines: GlyphLines(strength: 0.48))
+            SiloSurface(scene: layout.scene, glow: glow, lines: contrast == .increased ? .off : Panel.lines)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -74,7 +133,8 @@ struct SectionBar: View {
         Instrument {
             SiloShape(ink: .phosphor, intensity: 0.115) { .fill($0) }
             SiloHStack(spacing: 12) {
-                SiloText(title, size: 14, ink: .phosphor).frame(width: 100, height: 19)
+                SiloText(title.uppercased(), size: 14, ink: .phosphor, font: .terminal)
+                    .frame(width: 100, height: 19)
                 SiloShape(ink: .phosphor, intensity: 0.47) { .hatch($0, spacing: 4) }.frame(height: 7)
                 SiloText(value, size: 13, ink: .highlight, alignment: .trailing, font: .terminal)
                     .frame(width: max(36, CGFloat(value.count) * 8.6), height: 17)
@@ -115,9 +175,9 @@ struct Notice: View {
     let detail: String
     var body: some View {
         VStack(spacing: 12) {
-            Text(title).font(.system(size: 20, weight: .medium).width(.condensed)).foregroundStyle(Panel.light)
-            Text(detail).font(.system(size: 14)).foregroundStyle(Panel.dim).lineSpacing(4)
-                .multilineTextAlignment(.center).frame(maxWidth: 385)
+            Text(title).terminalLabel(19, weight: .semibold).foregroundStyle(Panel.light)
+            Text(detail).terminalContent(14).foregroundStyle(Panel.dim).lineSpacing(4)
+                .multilineTextAlignment(.center).frame(maxWidth: 490)
         }
         .padding(22)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

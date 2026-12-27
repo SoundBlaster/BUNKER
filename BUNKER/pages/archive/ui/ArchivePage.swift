@@ -77,8 +77,8 @@ struct ArchivePage: View {
             HStack(spacing: 11) {
                 Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .medium))
                     .foregroundStyle(typing ? Panel.mint : Panel.blue)
-                TextField("Поиск по названиям и сообщениям", text: $model.request.query)
-                    .font(.system(size: 18, weight: .medium, design: .monospaced))
+                TextField("ПОИСК ПО НАЗВАНИЯМ И СООБЩЕНИЯМ", text: $model.request.query)
+                    .terminalContent(18)
                     .textFieldStyle(.plain).focusEffectDisabled()
                     .foregroundStyle(Panel.light)
                     .focused($focused, equals: .query)
@@ -87,7 +87,7 @@ struct ArchivePage: View {
                 if !model.request.query.isEmpty {
                     Tool(symbol: "xmark", label: "Очистить запрос") { model.request.query = ""; focusSearch() }
                 } else {
-                    Text("⌘ F").foregroundStyle(Panel.dim).font(Panel.mono)
+                    Text("⌘ F").foregroundStyle(Panel.dim).terminalLabel()
                 }
             }
             .padding(.horizontal, 14).frame(height: 46)
@@ -101,7 +101,7 @@ struct ArchivePage: View {
             .onTapGesture { focusSearch() }
             Button(action: { submit() }) {
                 Instrument(glow: 0.28) {
-                    SiloButton("НАЙТИ   ↵", id: "find", style: .filled, size: 17)
+                    TerminalButton(title: "НАЙТИ   ↵", id: "find", filled: true, size: 17)
                 }
                 .frame(width: 137, height: 46)
                 .contentShape(Rectangle())
@@ -115,7 +115,7 @@ struct ArchivePage: View {
 
     @ViewBuilder private var workspace: some View {
         if model.loading {
-            ProgressView("Открываю каталог…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            ProgressView { Text("Открываю каталог…").terminalLabel(14) }.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let error = model.error {
             VStack {
                 Spacer()
@@ -123,10 +123,10 @@ struct ArchivePage: View {
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 16) {
                     if model.inventory != nil && model.request.mode != .exact {
-                        Button("Точный поиск") { model.request.mode = .exact }
+                        Button { model.request.mode = .exact } label: { Text("Точный поиск").terminalLabel(13) }
                     }
-                    Button("Повторить") { reload() }
-                    Button("Выбрать архив", action: choose)
+                    Button(action: reload) { Text("Повторить").terminalLabel(13) }
+                    Button(action: choose) { Text("Выбрать архив").terminalLabel(13) }
                 }
                 Spacer()
             }.frame(maxWidth: .infinity)
@@ -135,12 +135,13 @@ struct ArchivePage: View {
                 Spacer()
                 Notice(title: "Открыть ChatGPTDialogs", detail: "Выберите папку аккаунта с локальной копией переписок или папку dialogs.")
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Выбрать архив…", action: choose).keyboardShortcut(.defaultAction)
+                Button(action: choose) { Text("Выбрать архив…").terminalLabel(13) }
+                    .keyboardShortcut(.defaultAction)
                 Spacer()
             }.frame(maxWidth: .infinity)
         } else if model.hits.isEmpty {
             if model.searching {
-                ProgressView("Ищу…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView { Text("Ищу…").terminalLabel(14) }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Notice(title: "Диалоги не найдены", detail: "Попробуйте другую фразу или измените фильтры.")
             }
@@ -182,14 +183,18 @@ struct ArchivePage: View {
             HStack(spacing: 8) {
                 Rectangle().fill(model.inventory == nil ? Panel.amber : Panel.mint)
                     .frame(width: 7, height: 7).shadow(color: Panel.mint, radius: 4)
-                Text("ChatGPTDialogs").foregroundStyle(Panel.mint)
+                Text("ChatGPTDialogs").terminalLabel().foregroundStyle(Panel.mint)
             }
-            if model.searching { Text("Поиск…").foregroundStyle(Panel.amber) }
-            else if let elapsed = model.elapsed { Text("\(elapsed) мс") }
-            else if model.inventory != nil { Text("Локальный архив") }
+            Group {
+                if model.searching { Text("Поиск…").foregroundStyle(Panel.amber) }
+                else if let elapsed = model.elapsed { Text("\(elapsed) мс") }
+                else if model.inventory != nil { Text("Локальный архив") }
+            }
+            .terminalLabel()
             Spacer()
             if model.inventory != nil {
                 Text(navigation.pane.label)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
                     .foregroundStyle(Panel.base).padding(.horizontal, 7).padding(.vertical, 2)
                     .background(Panel.mint)
                     .accessibilityIdentifier("focus")
@@ -198,13 +203,13 @@ struct ArchivePage: View {
                     Text("Tab  Панели   ⌘K  Фильтры")
                 }
                 .lineLimit(1)
+                .terminalLabel()
             }
-            Button("⌘/ Клавиши") { navigation.help = true }
+            Button { navigation.help = true } label: { Text("⌘/ Клавиши").terminalLabel() }
                 .buttonStyle(.plain)
                 .foregroundStyle(Panel.blue)
                 .accessibilityIdentifier("shortcuts")
         }
-        .font(Panel.mono)
         .foregroundStyle(Panel.dim)
         .frame(height: 35)
     }

@@ -41,7 +41,7 @@ struct Reader: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     MarkedText(text: transcript.title, term: term)
-                        .font(.system(size: 23, weight: .semibold).width(.condensed))
+                        .terminalContent(20, weight: .semibold)
                         .foregroundStyle(Panel.light)
                         .shadow(color: Panel.blue.opacity(0.32), radius: 4)
                         .lineLimit(2)
@@ -53,17 +53,22 @@ struct Reader: View {
                         }
                         Text(Panel.date(hit.updated)).foregroundStyle(Panel.dim)
                         if let role = hit.role, role != "title" {
-                            Text("· " + Panel.role(role)).foregroundStyle(Panel.amber)
+                            Text("· " + Panel.role(role).uppercased()).foregroundStyle(Panel.amber)
                         }
-                    }.font(Panel.mono)
+                    }.terminalContent(12)
                 }
                 Spacer(minLength: 0)
                 Button { openURL(hit.source) } label: {
-                    Label("В ChatGPT", systemImage: "arrow.up.right")
-                        .font(Panel.label).foregroundStyle(Panel.mint)
-                        .padding(.horizontal, 11).frame(height: 29)
-                        .overlay { Rectangle().strokeBorder(Panel.mint.opacity(0.64)) }
-                        .contentShape(Rectangle())
+                    Label {
+                        Text("В ChatGPT").terminalLabel(13, weight: .semibold)
+                    } icon: {
+                        Image(systemName: "arrow.up.right")
+                    }
+                    .foregroundStyle(Panel.mint)
+                    .fixedSize()
+                    .padding(.horizontal, 11).frame(height: 29)
+                    .overlay { Rectangle().strokeBorder(Panel.mint.opacity(0.64)) }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Открыть оригинал диалога в браузере")
@@ -76,17 +81,7 @@ struct Reader: View {
             ScrollViewReader { proxy in
                 if !term.isEmpty || selectedMessage != nil {
                     HStack(spacing: 4) {
-                        if let selectedMessage {
-                            Text("Сообщение \(selectedMessage + 1) / \(transcript.messages.count)")
-                        } else if hit.messageIndex != nil, plan.anchor == nil, current == nil {
-                            Text("Ветка переписки изменилась").foregroundStyle(Panel.amber)
-                        } else if hit.role == "title" && current == nil {
-                            Text("Совпадение в заголовке")
-                        } else if let current {
-                            Text("Фрагмент \(current + 1) / \(plan.matches.count)")
-                        } else {
-                            Text("Начало диалога")
-                        }
+                        Text(positionLabel).terminalLabel()
                         Spacer()
                         Tool(symbol: "arrow.up.to.line", label: "В начало") {
                             current = nil
@@ -100,7 +95,7 @@ struct Reader: View {
                             .keyboardShortcut("g")
                             .disabled(plan.matches.isEmpty)
                     }
-                    .font(Panel.mono).foregroundStyle(Panel.amber)
+                    .foregroundStyle(Panel.amber)
                     .padding(.leading, 17).padding(.trailing, 8)
                     .frame(height: 32)
                     .background(Panel.amber.opacity(0.052))
@@ -156,6 +151,13 @@ struct Reader: View {
         .overlay { Rectangle().strokeBorder(Panel.rule).allowsHitTesting(false) }
     }
 
+    private var positionLabel: String {
+        if let selectedMessage { return "Сообщение \(selectedMessage + 1) / \(transcript.messages.count)" }
+        if let current { return "Фрагмент \(current + 1) / \(plan.matches.count)" }
+        if hit.messageIndex != nil, plan.anchor == nil { return "Ветка переписки изменилась" }
+        return hit.role == "title" ? "Совпадение в заголовке" : "Начало диалога"
+    }
+
     private func stepMessage(_ direction: Int, _ proxy: ScrollViewProxy) {
         guard plan.blocks.indices.contains(firstVisible) else { return }
         let from = selectedMessage ?? plan.blocks[firstVisible].index
@@ -182,21 +184,21 @@ struct Reader: View {
         return VStack(alignment: .leading, spacing: 0) {
             if block.first {
                 HStack(spacing: 9) {
-                    Text(String(format: "%03d", block.index + 1)).font(Panel.mono).foregroundStyle(Panel.dim)
-                    Text(Panel.role(message.role).uppercased())
-                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    Text(String(format: "%03d", block.index + 1)).terminalLabel().foregroundStyle(Panel.dim)
+                    Text(Panel.role(message.role))
+                        .terminalLabel(weight: .bold)
                         .foregroundStyle(color).shadow(color: color.opacity(0.4), radius: 4)
                     color.opacity(0.31).frame(height: 1)
                     if let time = message.createTime {
                         Text(Date(timeIntervalSince1970: time).formatted(.dateTime.day().month(.abbreviated)
                             .year().hour().minute().locale(Locale(identifier: "ru_RU"))))
-                            .font(Panel.mono).foregroundStyle(Panel.dim)
+                            .terminalLabel().foregroundStyle(Panel.dim)
                     }
                 }
                 .padding(.top, 17).padding(.bottom, 9)
             }
             MarkedText(text: block.text, term: term)
-                .font(.system(size: 16))
+                .terminalContent(16, weight: .regular)
                 .foregroundStyle(message.role == "user" ? Panel.light : Panel.body)
                 .lineSpacing(4)
                 .textSelection(.enabled)

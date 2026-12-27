@@ -36,6 +36,7 @@ struct OptionMenu: NSViewRepresentable {
         let button = Popup(frame: .zero, pullsDown: false)
         button.isTransparent = true
         button.isBordered = false
+        button.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
         button.focusRingType = .none
         button.target = context.coordinator
         button.action = #selector(Coordinator.pick(_:))
