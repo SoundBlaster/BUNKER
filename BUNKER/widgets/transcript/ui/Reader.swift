@@ -37,12 +37,11 @@ struct Reader: View {
     let focusReader: () -> Void
     let onMessage: (Int) -> Void
     @State private var current: Int?
-    @State private var selectedMessage: Int?
     @State private var visited: Transcript.Location?
     @State private var refine: UUID?
     @State private var previewOrigin: CGFloat?
     @State private var firstVisible = 0
-    @State private var position = ScrollPosition()
+    @State private var position = ScrollPosition(idType: Int.self)
     @State private var viewport = Viewport()
     @Environment(\.openURL) private var openURL
 
@@ -109,21 +108,20 @@ struct Reader: View {
             .padding(.vertical, 14)
             .simultaneousGesture(TapGesture().onEnded { focusReader() })
             Panel.rule.frame(height: 1)
-            ScrollViewReader { proxy in
-                if !term.isEmpty || selectedMessage != nil {
+            VStack(spacing: 0) {
+                if !term.isEmpty || visited != nil {
                     HStack(spacing: 4) {
                         Text(positionLabel).terminalLabel()
                         Spacer()
                         Tool(symbol: "arrow.up.to.line", label: "В начало") {
                             clearVisit()
                             current = nil
-                            selectedMessage = nil
-                            proxy.scrollTo(0, anchor: .top)
+                            position.scrollTo(edge: .top)
                         }
-                        Tool(symbol: "chevron.up", label: "Предыдущий фрагмент") { jump(-1, proxy) }
+                        Tool(symbol: "chevron.up", label: "Предыдущий фрагмент") { jump(-1) }
                             .keyboardShortcut("g", modifiers: [.command, .shift])
                             .disabled(plan.matches.isEmpty)
-                        Tool(symbol: "chevron.down", label: "Следующий фрагмент") { jump(1, proxy) }
+                        Tool(symbol: "chevron.down", label: "Следующий фрагмент") { jump(1) }
                             .keyboardShortcut("g")
                             .disabled(plan.matches.isEmpty)
                     }
@@ -138,7 +136,7 @@ struct Reader: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 0) {
                             ForEach(plan.blocks) { block in
-                                message(block, proxy: proxy).id(block.id)
+                                message(block)
                             }
                         }
                         .scrollTargetLayout()
@@ -149,10 +147,7 @@ struct Reader: View {
                         if let first = ids.min() { firstVisible = first }
                     }
                     .onScrollPhaseChange { _, phase in
-                        if phase == .interacting {
-                            clearVisit()
-                            selectedMessage = nil
-                        }
+                        if phase == .interacting { clearVisit() }
                     }
                     .onScrollGeometryChange(for: Viewport.self) { geometry in
                         Viewport(top: geometry.visibleRect.minY, height: geometry.visibleRect.height,
@@ -160,28 +155,29 @@ struct Reader: View {
                     } action: { _, value in viewport = value }
                     .onChange(of: command) {
                         guard let command else { return }
-                        clearVisit()
                         switch command.action {
-                        case .inspect(let location): reveal(location, proxy)
-                        case .match(let direction): jump(direction, proxy)
-                        case .message(let direction): stepMessage(direction, proxy)
+                        case .inspect(let location): reveal(location)
+                        case .match(let direction): jump(direction)
+                        case .message(let direction): stepMessage(direction)
                         case .edge(let direction):
+                            clearVisit()
                             current = nil
-                            selectedMessage = nil
                             position.scrollTo(edge: direction < 0 ? .top : .bottom)
                         case .line, .page:
-                            selectedMessage = nil
+                            clearVisit()
                             if let y = viewport.offset(for: command.action) { position.scrollTo(y: y) }
                         }
                     }
                     .onChange(of: inspecting) {
-                        if inspecting {
+                        // Reflow changes lazy row height estimates. A visited line
+                        // has a stable source range even when its Y offset moves.
+                        if let visited {
+                            reveal(visited)
+                        } else if inspecting {
                             previewOrigin = viewport.top
                         } else if let previewOrigin {
                             position.scrollTo(y: previewOrigin)
                             self.previewOrigin = nil
-                        } else if let visited {
-                            reveal(visited, proxy)
                         }
                     }
                     .onChange(of: visibleMessage) {
@@ -192,7 +188,7 @@ struct Reader: View {
                         if let anchor = plan.anchor {
                             firstVisible = anchor
                             current = plan.matches.firstIndex(of: anchor)
-                            proxy.scrollTo(anchor, anchor: .top)
+                            position.scrollTo(id: anchor, anchor: .top)
                         }
                     }
                 }
@@ -204,12 +200,12 @@ struct Reader: View {
     }
 
     private var visibleMessage: Int? {
-        if let selectedMessage { return selectedMessage }
+        if let visited { return visited.message }
         return plan.blocks.indices.contains(firstVisible) ? plan.blocks[firstVisible].index : nil
     }
 
     private var positionLabel: String {
-        if let selectedMessage { return "Сообщение \(selectedMessage + 1) / \(transcript.messages.count)" }
+        if let visited { return "Сообщение \(visited.message + 1) / \(transcript.messages.count)" }
         if let current { return "Фрагмент \(current + 1) / \(plan.matches.count)" }
         if hit.messageIndex != nil, plan.anchor == nil { return "Ветка переписки изменилась" }
         return hit.role == "title" ? "Совпадение в заголовке" : "Начало диалога"
@@ -221,38 +217,35 @@ struct Reader: View {
         refine = nil
     }
 
-    private func reveal(_ location: Transcript.Location, _ proxy: ScrollViewProxy) {
+    private func reveal(_ location: Transcript.Location) {
         guard let block = plan.block(for: location) else { return }
-        selectedMessage = location.message
+        previewOrigin = nil
         visited = location
         refine = location.range == nil ? nil : UUID()
-        proxy.scrollTo(block.id, anchor: location.range == nil ? .top : .center)
+        position.scrollTo(id: block.id, anchor: location.range == nil ? .top : .center)
         onMessage(location.message)
     }
 
-    private func stepMessage(_ direction: Int, _ proxy: ScrollViewProxy) {
+    private func stepMessage(_ direction: Int) {
         guard let from = visibleMessage else { return }
         let target = min(transcript.messages.count - 1, max(0, from + direction))
-        guard let block = plan.blocks.first(where: { $0.index == target }) else { return }
-        selectedMessage = target
-        proxy.scrollTo(block.id, anchor: .top)
+        reveal(Transcript.Location(message: target))
     }
 
-    private func jump(_ direction: Int, _ proxy: ScrollViewProxy) {
+    private func jump(_ direction: Int) {
         let count = plan.matches.count
         guard count > 0 else { return }
         clearVisit()
         let index = ((current ?? (direction == 1 ? -1 : 0)) + direction + count) % count
         current = index
-        selectedMessage = nil
-        proxy.scrollTo(plan.matches[index], anchor: .top)
+        position.scrollTo(id: plan.matches[index], anchor: .top)
     }
 
-    private func message(_ block: ReadingPlan.Block, proxy: ScrollViewProxy) -> some View {
+    private func message(_ block: ReadingPlan.Block) -> some View {
         let message = transcript.messages[block.index]
         let color = message.role == "user" ? Panel.mint : Panel.blue
         let match = current.map { plan.matches.indices.contains($0) && plan.matches[$0] == block.id } ?? false
-        let active = selectedMessage.map { block.index == $0 } ?? match
+        let active = visited.map { block.index == $0.message } ?? match
         return VStack(alignment: .leading, spacing: 0) {
             if block.first {
                 HStack(spacing: 9) {
@@ -298,7 +291,7 @@ struct Reader: View {
                         let excess = geometry.size.height - viewport.height
                         if excess > 0, viewport.height > 0 {
                             let fraction = min(1, max(0, (y - viewport.height / 2) / excess))
-                            proxy.scrollTo(block.id, anchor: UnitPoint(x: 0.5, y: fraction))
+                            position.scrollTo(id: block.id, anchor: UnitPoint(x: 0.5, y: fraction))
                         }
                     }
                 }
