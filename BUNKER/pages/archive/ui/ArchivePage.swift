@@ -5,6 +5,7 @@ import SiloComponents
 import SwiftUI
 
 struct ArchivePage: View {
+    private var preferences = DisplayPreferences()
     @State private var model = ArchiveModel()
     @State private var started = false
     @State private var navigation = ArchiveNavigation()
@@ -25,6 +26,7 @@ struct ArchivePage: View {
 
     var body: some View {
         console
+            .environment(\.displayEffects, preferences.current)
             .onAppear(perform: start)
             .onChange(of: model.transcript?.conversationId) {
                 readingIndex = model.plan.flatMap { plan in plan.anchor.map { plan.blocks[$0].index } } ?? 0
@@ -36,7 +38,7 @@ struct ArchivePage: View {
             }
             .onChange(of: model.request) {
                 if !model.request.hasFilters && navigation.filter == .reset { navigation.filter = .project }
-                navigation.closeInspector(content: content)
+                navigation.closeInspector(content: content, returnToReader: false)
                 model.search(debounce: true)
             }
             .onChange(of: model.inventory != nil) {
@@ -109,11 +111,12 @@ struct ArchivePage: View {
             .background(Panel.well)
             .overlay {
                 Rectangle().strokeBorder(typing ? Panel.mint : Panel.blue.opacity(0.7), lineWidth: 1.2)
-                    .shadow(color: Panel.mint.opacity(typing ? 0.53 : 0.15), radius: 4)
+                    .terminalGlow(color: Panel.mint.opacity(typing ? 0.53 : 0.15), radius: 4)
                     .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
             .onTapGesture { focusSearch() }
+            .beamHighlight(typing)
             Button(action: { submit() }) {
                 Instrument(glow: 0.28) {
                     TerminalButton(title: "НАЙТИ   ↵", id: "find", filled: true, size: 17)
@@ -123,7 +126,7 @@ struct ArchivePage: View {
             }
             .accessibilityLabel("Найти")
             .buttonStyle(.plain)
-            .shadow(color: Panel.mint.opacity(0.32), radius: 5)
+            .terminalGlow(color: Panel.mint.opacity(0.32), radius: 5)
         }
         .disabled(model.inventory == nil)
     }
@@ -215,7 +218,7 @@ struct ArchivePage: View {
         HStack(spacing: 14) {
             HStack(spacing: 8) {
                 Rectangle().fill(model.inventory == nil ? Panel.amber : Panel.mint)
-                    .frame(width: 7, height: 7).shadow(color: Panel.mint, radius: 4)
+                    .frame(width: 7, height: 7).terminalGlow(color: Panel.mint, radius: 4)
                 Text("ChatGPTDialogs").terminalLabel().foregroundStyle(Panel.mint)
             }
             Group {

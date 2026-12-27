@@ -37,6 +37,9 @@ struct Masthead: View {
                 .foregroundStyle(Panel.dim)
                 Divider().frame(height: 18)
             }
+            SettingsLink { Image(systemName: "gearshape").frame(width: 31, height: 28) }
+                .buttonStyle(.plain).foregroundStyle(Panel.mint)
+                .accessibilityLabel("Эффекты дисплея").help("Эффекты дисплея (⌘,)")
             Tool(symbol: "folder", label: "Выбрать архив", action: choose)
                 .keyboardShortcut("o")
             Tool(symbol: "arrow.clockwise", label: "Обновить архив", action: reload)
@@ -53,6 +56,7 @@ struct ModeStrip: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @FocusState private var focus: String?
     @State private var pressed: String?
+    @State private var lastActivation: Request.Mode?
     private let modes: [(Request.Mode, String)] = [(.exact, "ТОЧНЫЙ"), (.semantic, "ПО СМЫСЛУ"), (.hybrid, "ГИБРИДНЫЙ")]
 
     var body: some View {
@@ -67,7 +71,7 @@ struct ModeStrip: View {
             }
             ZStack {
                 TerminalSurface(scene: layout.scene(focusedOn: cursor?.rawValue ?? focus, pressed: pressed),
-                                glow: 0.25, lines: contrast == .increased ? .off : Panel.lines)
+                                glow: 0.25, linesEnabled: contrast != .increased)
                 SiloInteractionLayer(targets: layout.targets, focus: $focus, identifierPrefix: "mode.") { event in
                     switch event {
                     case .activate(let id):
@@ -77,9 +81,17 @@ struct ModeStrip: View {
                     }
                 }
                 .focusEffectDisabled()
-                if let cursor, let target = layout.targets.first(where: { $0.id == cursor.rawValue }) {
+                if cursor == nil, focus == nil, let lastActivation,
+                   let target = layout.targets.first(where: { $0.id == lastActivation.rawValue }) {
+                    Color.clear.frame(width: target.frame.width, height: target.frame.height)
+                        .beamHighlight(true, color: Panel.amber, duration: 0.24).id(lastActivation)
+                        .position(x: target.frame.midX, y: target.frame.midY)
+                        .allowsHitTesting(false)
+                }
+                if let id = cursor?.rawValue ?? focus, let target = layout.targets.first(where: { $0.id == id }) {
                     Rectangle().strokeBorder(Panel.amber, lineWidth: 2)
                         .frame(width: target.frame.width, height: target.frame.height)
+                        .beamHighlight(true, color: Panel.amber, duration: 0.24).id(id)
                         .position(x: target.frame.midX, y: target.frame.midY)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -87,6 +99,9 @@ struct ModeStrip: View {
             }
         }
         .frame(width: 297, height: 30)
+        .onChange(of: mode) { lastActivation = cursor == nil && focus == nil ? mode : nil }
+        .onChange(of: cursor) { lastActivation = nil }
+        .onChange(of: focus) { lastActivation = nil }
     }
 }
 

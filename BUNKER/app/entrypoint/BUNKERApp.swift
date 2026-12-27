@@ -13,5 +13,6 @@ struct BUNKERApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1220, height: 815)
         .restorationBehavior(.disabled)
+        Settings { DisplaySettings() }
     }
 }

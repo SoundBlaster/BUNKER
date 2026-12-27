@@ -15,7 +15,6 @@ enum Panel {
     static let dim = Color(red: 0.47, green: 0.68, blue: 0.70)
     static let amber = Color(red: 1, green: 0.85, blue: 0.54)
     static let rule = mint.opacity(0.31)
-    static let lines = GlyphLines(strength: 0.70)
 
     static func role(_ key: String?) -> String {
         switch key {
@@ -40,17 +39,20 @@ enum Panel {
 /// Keep the pattern local to the glyphs so it scrolls with the text.
 /// Native text still owns layout, selection, copying and input.
 private struct GlyphMask: View {
-    let depth: Double
+    let size: CGFloat
+    var strength = 1.0
+    @Environment(\.displayEffects) var effects
     @Environment(\.displayScale) private var scale
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        if contrast == .increased {
+        if contrast == .increased || effects.lines == 0 {
             Color.white
         } else {
             Canvas { context, bounds in
                 // One dim pixel per period. Snap to the display grid to prevent
                 // a beat pattern between the mask and the text while scrolling.
+                let depth = GlyphLines(strength: effects.lines).depth(at: size) * strength
                 let pitch = max(2, (GlyphLines.pitch * scale).rounded()) / scale
                 let full = Path(CGRect(origin: .zero, size: bounds))
                 context.fill(full, with: .color(.white.opacity(1 - depth)))
@@ -68,13 +70,13 @@ extension View {
     func terminalLabel(_ size: CGFloat = 12, weight: Font.Weight = .medium) -> some View {
         font(.system(size: size, weight: weight, design: .monospaced))
             .textCase(.uppercase)
-            .mask { GlyphMask(depth: Panel.lines.depth(at: size)) }
+            .mask { GlyphMask(size: size) }
     }
 
     func terminalContent(_ size: CGFloat, weight: Font.Weight = .medium) -> some View {
         let strength = weight == .regular ? 0.55 : 0.85
         return font(.system(size: size, weight: weight, design: .monospaced))
-            .mask { GlyphMask(depth: Panel.lines.depth(at: size) * strength) }
+            .mask { GlyphMask(size: size, strength: strength) }
     }
 }
 
@@ -104,14 +106,16 @@ struct TerminalSurface: View {
 
     let scene: SiloCore.Scene
     let glow: Double
-    var lines = GlyphLines()
+    @Environment(\.displayEffects) private var effects
+    var linesEnabled = true
 
     var body: some View {
+        let lines = GlyphLines(strength: linesEnabled ? effects.lines : 0)
         Group {
             if Self.useCanvas {
-                SiloSurface(scene: scene, glow: glow, lines: lines)
+                SiloSurface(scene: scene, glow: glow * effects.glow, lines: lines)
             } else {
-                SiloMetalSurface(scene: scene, glow: glow, motion: .instant, lines: lines)
+                SiloMetalSurface(scene: scene, glow: glow * effects.glow, motion: .instant, lines: lines)
             }
         }
         .allowsHitTesting(false)
@@ -133,7 +137,7 @@ struct Instrument: View {
     var body: some View {
         GeometryReader { proxy in
             let layout = SiloLayout(size: proxy.size) { content() }
-            TerminalSurface(scene: layout.scene, glow: glow, lines: contrast == .increased ? .off : Panel.lines)
+            TerminalSurface(scene: layout.scene, glow: glow, linesEnabled: contrast != .increased)
         }
     }
 }
@@ -143,7 +147,7 @@ struct Rail: View {
         // A solid rule needs no separate Metal drawable.
         Panel.mint
             .frame(height: 3)
-            .shadow(color: Panel.mint.opacity(0.5), radius: 4)
+            .terminalGlow(color: Panel.mint.opacity(0.5), radius: 4)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

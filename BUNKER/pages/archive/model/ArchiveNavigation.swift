@@ -55,8 +55,10 @@ struct ArchiveNavigation {
         beforeInspector = .reader
     }
 
-    mutating func closeInspector(content: Content) {
+    mutating func closeInspector(content: Content, returnToReader: Bool = true) {
+        guard inspectorOpen else { return }
         dismissInspector()
+        if returnToReader && content == .ready { pane = .reader }
         reconcile(content: content)
     }
 
@@ -90,7 +92,7 @@ struct ArchiveNavigation {
         case .query: break
         case .results: pane = .query
         case .reader: pane = .results
-        case .inspector: dismissInspector()
+        case .inspector: closeInspector(content: content)
         case .filters: pane = beforeFilters
         }
         reconcile(content: content)
