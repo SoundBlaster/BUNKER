@@ -1,0 +1,23 @@
+# Local build products
+.DS_Store
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+*.app/
+.swiftpm/
+# The archive belongs outside the checkout.
+*.json
+!Resources/AppIcon.icon/icon.json
+*.jsonl
+*.json.gz
+*.log
+*.sqlite*
+*.db
+*.env
+dialogs/
+raw/
+state/
+rag/
+*.local.*

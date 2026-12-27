@@ -1,0 +1,62 @@
+name: SiloSearch
+options:
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+packages:
+  DialogSearch:
+    path: Packages/DialogSearch
+  SiloCore:
+    path: ../SiloUI/Packages/SiloCore
+  SiloCanvas:
+    path: ../SiloUI/Packages/SiloCanvas
+  SiloComponents:
+    path: ../SiloUI/Packages/SiloComponents
+  SiloInteraction:
+    path: ../SiloUI/Packages/SiloInteraction
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_APP_SANDBOX: NO
+targets:
+  SiloSearch:
+    type: application
+    platform: macOS
+    sources:
+      - path: SiloSearch
+      - path: Resources/AppIcon.icon
+        buildPhase: resources
+    dependencies:
+      - package: DialogSearch
+      - package: SiloCore
+      - package: SiloComponents
+      - package: SiloCanvas
+      - package: SiloInteraction
+        product: SiloSwiftUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.SiloSearch
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: 1
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSRemovableVolumesUsageDescription: SiloSearch читает выбранную локальную копию ваших диалогов.
+  SiloSearchTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [SiloSearchTests]
+    dependencies:
+      - target: SiloSearch
+      - package: DialogSearch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.SiloSearchTests
+schemes:
+  SiloSearch:
+    build:
+      targets:
+        SiloSearch: all
+    test:
+      targets: [SiloSearchTests]
