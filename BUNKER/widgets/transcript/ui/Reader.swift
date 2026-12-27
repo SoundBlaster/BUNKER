@@ -72,7 +72,7 @@ struct Reader: View {
                     MarkedText(text: transcript.title, term: term)
                         .terminalContent(20, weight: .semibold)
                         .foregroundStyle(Panel.light)
-                        .shadow(color: Panel.blue.opacity(0.32), radius: 4)
+                        .terminalGlow(color: Panel.blue.opacity(0.32), radius: 4)
                         .lineLimit(2)
                         .textSelection(.enabled)
                     HStack(spacing: 10) {
@@ -252,7 +252,7 @@ struct Reader: View {
                     Text(String(format: "%03d", block.index + 1)).terminalLabel().foregroundStyle(Panel.dim)
                     Text(Panel.role(message.role))
                         .terminalLabel(weight: .bold)
-                        .foregroundStyle(color).shadow(color: color.opacity(0.4), radius: 4)
+                        .foregroundStyle(color).terminalGlow(color: color.opacity(0.4), radius: 4)
                     color.opacity(0.31).frame(height: 1)
                     if let time = message.createTime {
                         let format: Date.FormatStyle = compact
@@ -300,7 +300,7 @@ struct Reader: View {
         }
         .background(Panel.amber.opacity(active ? 0.04 : 0))
         .overlay(alignment: .leading) {
-            if active { Panel.amber.frame(width: 2) }
+            SelectionStripe(active: active, color: Panel.amber, width: 2)
         }
     }
 

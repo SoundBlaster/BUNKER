@@ -87,6 +87,7 @@ struct Inspector<Focus: Hashable>: View {
         .padding(.leading, 10).padding(.trailing, 5)
         .frame(height: 36)
         .background(Panel.base)
+        .beamHighlight(focus.wrappedValue == pane)
         .overlay { Rectangle().strokeBorder(focus.wrappedValue == pane ? Panel.mint : Panel.blue.opacity(0.64)) }
         .contentShape(Rectangle())
         .onTapGesture { focus.wrappedValue = pane }
@@ -181,7 +182,7 @@ struct Inspector<Focus: Hashable>: View {
             .padding(.vertical, 10)
             .padding(.horizontal, 13).padding(.trailing, 5)
             .background(Panel.mint.opacity(active ? 0.145 : 0))
-            .overlay(alignment: .leading) { if active { Panel.mint.frame(width: 3) } }
+            .overlay(alignment: .leading) { SelectionStripe(active: active) }
             .overlay(alignment: .bottom) { Panel.rule.opacity(0.6).frame(height: 1) }
             .contentShape(Rectangle())
         }

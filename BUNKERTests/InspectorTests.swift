@@ -131,7 +131,7 @@ private func demoInspector(message: Int = 0) throws -> ConversationInspector {
     #expect(ArchiveKey.resolve(kVK_Escape, modifiers: [], in: .inspector) == .back)
 }
 
-@Test func inspectorReturnsToSenderUnlessAMessageWasOpened() {
+@Test func inspectorReturnsToReaderWhenDismissed() {
     var nav = ArchiveNavigation()
     nav.focus(.results)
     nav.openInspector()
@@ -145,7 +145,7 @@ private func demoInspector(message: Int = 0) throws -> ConversationInspector {
     #expect(nav.pane == .inspector)
     nav.back(content: .ready)
     #expect(!nav.inspectorOpen)
-    #expect(nav.pane == .results)
+    #expect(nav.pane == .reader)
     nav.openInspector()
     nav.didVisitMessage()
     nav.back(content: .ready)
@@ -228,4 +228,24 @@ func inspectorLightFollowsTheBeamAroundEveryCorner(size: CGSize) throws {
         #expect(final.scene.elements.count == 1)
         #expect(final.scene.elements.first?.intensity == (focused ? 0.92 : 0.4))
     }
+}
+
+@Test func automaticDismissalPreservesSearchFocus() {
+    var nav = ArchiveNavigation()
+    nav.openInspector()
+    nav.focus(.query)
+    nav.closeInspector(content: .ready, returnToReader: false)
+    #expect(nav.pane == .query)
+    nav.openInspector()
+    nav.closeInspector(content: .ready)
+    #expect(nav.pane == .reader)
+}
+
+@Test func displayPreferencesRespectAccessibilityWithoutLosingSettings() {
+    let effects = DisplayEffects(glow: 0.45, lines: 0.8, beam: true)
+    #expect(effects.resolved(reduceMotion: true, highContrast: true)
+        == DisplayEffects(glow: 0.45, lines: 0, beam: false))
+    #expect(effects.resolved(reduceMotion: false, highContrast: false) == effects)
+    let off = DisplayEffects(glow: 0, lines: 0, beam: false)
+    #expect(off.resolved(reduceMotion: false, highContrast: false) == off)
 }

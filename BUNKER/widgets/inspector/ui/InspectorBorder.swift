@@ -7,16 +7,18 @@ import SwiftUI
 struct InspectorBorder: View {
     let focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayEffects) private var effects
     @State private var elapsed = 0.0
 
     var body: some View {
         GeometryReader { geometry in
             Sweep(size: geometry.size, focused: focused,
-                  elapsed: reduceMotion ? Sweep.duration : elapsed)
+                  elapsed: reduceMotion || !effects.beam ? Sweep.duration : elapsed)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear {
+            guard effects.beam, !reduceMotion else { elapsed = Sweep.duration; return }
             guard elapsed == 0 else { return }
             withAnimation(reduceMotion ? nil : .linear(duration: Sweep.duration)) {
                 elapsed = Sweep.duration
@@ -72,7 +74,7 @@ struct InspectorBorder: View {
         @MainActor var body: some View {
             // Keep one drawable for the entire contour. Only its outer glow
             // band may cover the native inspector under the opaque Metal layer.
-            TerminalSurface(scene: scene, glow: focused ? 0.5 : 0.16, lines: .off)
+            TerminalSurface(scene: scene, glow: focused ? 0.5 : 0.16, linesEnabled: false)
                 .mask {
                     if TerminalSurface.useCanvas {
                         Rectangle()
@@ -89,20 +91,31 @@ struct InspectorBorder: View {
         let tail: CGPoint
         let head: CGPoint
         let energy: Double
+        @Environment(\.displayEffects) private var effects
+
+        init(segment: Path, tail: CGPoint, head: CGPoint, energy: Double) {
+            self.segment = segment
+            self.tail = tail
+            self.head = head
+            self.energy = energy
+        }
 
         @MainActor var body: some View {
             // Bound the extra shading to the moving segment. The halo can
             // extend into the gutter without insetting the resting border.
             let bounds = segment.boundingRect.insetBy(dx: -16, dy: -16)
+            let glow = effects.glow
             Canvas { context, _ in
                 context.translateBy(x: -bounds.minX, y: -bounds.minY)
                 context.opacity = energy
                 let color = GraphicsContext.Shading.linearGradient(
                     Gradient(colors: [.clear, Panel.mint, .white]), startPoint: tail, endPoint: head)
+                context.stroke(segment, with: color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                guard glow > 0 else { return }
+                context.opacity *= glow
                 var halo = context
                 halo.addFilter(.blur(radius: 4))
                 halo.stroke(segment, with: color, lineWidth: 8)
-                context.stroke(segment, with: color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 let spot = CGRect(x: head.x - 13, y: head.y - 13, width: 26, height: 26)
                 context.fill(Path(ellipseIn: spot), with: .radialGradient(
                     Gradient(stops: [.init(color: .white, location: 0.15),

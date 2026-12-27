@@ -73,7 +73,7 @@ struct KeyboardHelp: View {
             .frame(width: 816)
             .background(Panel.well)
             .overlay { Rectangle().strokeBorder(Panel.mint).allowsHitTesting(false) }
-            .shadow(color: Panel.mint.opacity(0.14), radius: 18)
+            .terminalGlow(color: Panel.mint.opacity(0.14), radius: 18)
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)

@@ -74,7 +74,7 @@ struct Results: View {
             .background(Panel.mint.opacity(active ? 0.145 : hovered == hit.id ? 0.072 : 0))
             .overlay(alignment: .bottom) { Panel.rule.opacity(0.6).frame(height: 1) }
             .overlay(alignment: .leading) {
-                if active { Panel.mint.frame(width: 3).shadow(color: Panel.mint.opacity(0.6), radius: 3) }
+                SelectionStripe(active: active).terminalGlow(color: Panel.mint.opacity(0.6), radius: 3)
             }
             .contentShape(Rectangle())
         }
