@@ -60,12 +60,12 @@
 
 - `Packages/DialogSearch` — пакет SwiftPM с моделями запроса и результата, чтением каталога и нормализованных файлов, привязкой к сообщению по ID и подготовкой блоков текста и локальным поиском по сообщениям. `SearchEngine` запускает установленный `~/.local/bin/CloudSearchMCP --dialogs <папка>` и вызывает `search_dialogs` по stdio через MCP Swift SDK. Один процесс обслуживает открытый архив.
 - `BUNKER/` — SwiftUI-приложение с разделением по FSD. `pages/archive` связывает поиск и выбор с виджетами `results`, `transcript` и `inspector`. Ввод, выделение текста и прокрутка используют системные компоненты macOS.
-- SiloUI рисует шапку, линии, заголовки панелей, кнопку поиска и переключатель режимов через `SiloCanvas`. События переключателя проходят через `SiloInteractionLayer`. За одноразовый проход луча по рамке отвечает `SiloPhosphor`. Только рамка имеет собственную шкалу времени.
+- SiloUI рисует шапку, заголовки панелей, кнопку поиска, переключатель режимов и контур инспектора через `SiloZeroKit` (Metal). Аргумент запуска `--canvas` или отсутствие устройства Metal переключает эти сцены на `SiloCanvas`. Яркую точку луча рисует Canvas. Разделительные полосы и системные меню остаются в SwiftUI. События переключателя проходят через `SiloInteractionLayer`. За одноразовый проход луча по рамке отвечает `SiloPhosphor`. Только рамка имеет собственную шкалу времени.
 - `Resources/AppIcon.icon` — редактируемая иконка Icon Composer.
 
 ## Сборка и тесты
 
-Нужен Xcode с поддержкой Swift 6.2 и формата Icon Composer. Проект ожидает соседний checkout `../SiloUI` с пакетами `SiloCore`, `SiloComponents`, `SiloCanvas`, `SiloPhosphor` и `SiloInteraction` (проверено на `29e7b9c`). Сам ChatGPTDialogs поставляет внешний исполняемый файл и архив. Его исходники для сборки BUNKER не требуются.
+Нужен Xcode с поддержкой Swift 6.2 и формата Icon Composer. Проект ожидает соседний checkout `../SiloUI` с пакетами `SiloCore`, `SiloComponents`, `SiloCanvas`, `SiloZeroKit` с поддержкой macOS, `SiloPhosphor` и `SiloInteraction`. Сам ChatGPTDialogs поставляет внешний исполняемый файл и архив. Его исходники для сборки BUNKER не требуются.
 
 Откройте `BUNKER.xcodeproj` и выберите схему `BUNKER` для My Mac. Проект хранится в Git. После изменения `project.yml` его можно обновить через `xcodegen generate`.
 

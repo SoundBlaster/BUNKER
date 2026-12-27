@@ -10,6 +10,8 @@ packages:
     path: ../SiloUI/Packages/SiloCore
   SiloCanvas:
     path: ../SiloUI/Packages/SiloCanvas
+  SiloZeroKit:
+    path: ../SiloUI/Packages/SiloZeroKit
   SiloPhosphor:
     path: ../SiloUI/Packages/SiloPhosphor
   SiloComponents:
@@ -36,6 +38,7 @@ targets:
       - package: SiloCore
       - package: SiloComponents
       - package: SiloCanvas
+      - package: SiloZeroKit
       - package: SiloPhosphor
       - package: SiloInteraction
         product: SiloSwiftUI

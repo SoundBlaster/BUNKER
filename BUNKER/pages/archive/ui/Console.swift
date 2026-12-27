@@ -1,5 +1,4 @@
 import DialogSearch
-import SiloCanvas
 import SiloComponents
 import SiloCore
 import SiloSwiftUI
@@ -67,10 +66,8 @@ struct ModeStrip: View {
                 }
             }
             ZStack {
-                SiloSurface(scene: layout.scene(focusedOn: cursor?.rawValue ?? focus, pressed: pressed),
-                            glow: 0.25, lines: contrast == .increased ? .off : Panel.lines)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                TerminalSurface(scene: layout.scene(focusedOn: cursor?.rawValue ?? focus, pressed: pressed),
+                                glow: 0.25, lines: contrast == .increased ? .off : Panel.lines)
                 SiloInteractionLayer(targets: layout.targets, focus: $focus, identifierPrefix: "mode.") { event in
                     switch event {
                     case .activate(let id):

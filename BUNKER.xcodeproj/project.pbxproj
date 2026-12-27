@@ -26,9 +26,10 @@
 		89F866A67045C1F557561D1A /* SearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E23E9181B7E23AB2ED4FB4 /* SearchTests.swift */; };
 		9470FF1D8534DF85BF0BAEEC /* KeyboardHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A27AD65D28CF03EC504D504 /* KeyboardHelp.swift */; };
 		9E38E8E3EBD13F87AFA2FE0C /* Reader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33E1A14E5B267F8810551757 /* Reader.swift */; };
-		AF858C0C79DCBD39F58C944E /* SiloPhosphor in Frameworks */ = {isa = PBXBuildFile; productRef = C1B117D8967E337E44D4F7CF /* SiloPhosphor */; };
+		AF858C0C79DCBD39F58C944E /* SiloZeroKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0092F4F002E750CFE4C58C6 /* SiloZeroKit */; };
 		BA7469FCC3B529E5246FD221 /* DialogSearch in Frameworks */ = {isa = PBXBuildFile; productRef = FBD11D7003FE264643AF3801 /* DialogSearch */; };
-		C26F40D55D6994275FD5F33C /* SiloSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = B2BDBF4D21DBF169881A445C /* SiloSwiftUI */; };
+		C26F40D55D6994275FD5F33C /* SiloPhosphor in Frameworks */ = {isa = PBXBuildFile; productRef = C1B117D8967E337E44D4F7CF /* SiloPhosphor */; };
+		C6D0DCDB029074483138426B /* SiloSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = B2BDBF4D21DBF169881A445C /* SiloSwiftUI */; };
 		CCEC8888613B45BFB6677231 /* NavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F334017F8A1357387B4767D7 /* NavigationTests.swift */; };
 		D471C7E28A802BE24B5811AD /* ConversationInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C649CE5A0B3C5301516D8D /* ConversationInspector.swift */; };
 		DA1AE4D683305EE51EC2915B /* Console.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90D424AA377CCAC17FD447D2 /* Console.swift */; };
@@ -60,6 +61,7 @@
 		770B926DF38E02478B0C0495 /* SiloComponents */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloComponents; path = ../SiloUI/Packages/SiloComponents; sourceTree = SOURCE_ROOT; };
 		7C2E04B4542F8CDBB757635E /* InspectorBorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorBorder.swift; sourceTree = "<group>"; };
 		8A27AD65D28CF03EC504D504 /* KeyboardHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardHelp.swift; sourceTree = "<group>"; };
+		8AEF013F9818AD11A1588F4D /* SiloZeroKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloZeroKit; path = ../SiloUI/Packages/SiloZeroKit; sourceTree = SOURCE_ROOT; };
 		90D424AA377CCAC17FD447D2 /* Console.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Console.swift; sourceTree = "<group>"; };
 		919E0B79ABAB210B9EA9F73E /* SiloCanvas */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloCanvas; path = ../SiloUI/Packages/SiloCanvas; sourceTree = SOURCE_ROOT; };
 		9465F821FA7C361E3EBDBAAC /* DialogSearch */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DialogSearch; path = Packages/DialogSearch; sourceTree = SOURCE_ROOT; };
@@ -94,8 +96,9 @@
 				7AC13E3F2082ECC96DE294E9 /* SiloCore in Frameworks */,
 				27B0CCD47D94432618A820BB /* SiloComponents in Frameworks */,
 				5C1FEFFBECFD786F553EFD45 /* SiloCanvas in Frameworks */,
-				AF858C0C79DCBD39F58C944E /* SiloPhosphor in Frameworks */,
-				C26F40D55D6994275FD5F33C /* SiloSwiftUI in Frameworks */,
+				AF858C0C79DCBD39F58C944E /* SiloZeroKit in Frameworks */,
+				C26F40D55D6994275FD5F33C /* SiloPhosphor in Frameworks */,
+				C6D0DCDB029074483138426B /* SiloSwiftUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -220,6 +223,7 @@
 				B910005BAA6063EF8928CFE5 /* SiloCore */,
 				EEAE344CB0C2E3746E6B5B5D /* SiloInteraction */,
 				0AA6043C618BBD8A14147D48 /* SiloPhosphor */,
+				8AEF013F9818AD11A1588F4D /* SiloZeroKit */,
 			);
 			path = Packages;
 			sourceTree = "<group>";
@@ -325,6 +329,7 @@
 				A6A05230079C8BF6A3305CA1 /* SiloCore */,
 				E6530EE041FECDB0B467A7B2 /* SiloComponents */,
 				E7C682816F2A03ED6617D368 /* SiloCanvas */,
+				A0092F4F002E750CFE4C58C6 /* SiloZeroKit */,
 				C1B117D8967E337E44D4F7CF /* SiloPhosphor */,
 				B2BDBF4D21DBF169881A445C /* SiloSwiftUI */,
 			);
@@ -385,6 +390,7 @@
 				B56719809D6C98AB1111418F /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloCore" */,
 				CD0FB88DE48D525E43562181 /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloInteraction" */,
 				8E95EE68ECE9D0AF02DBEFCB /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloPhosphor" */,
+				67D8FB1A4DD5ABB8A0B6B377 /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloZeroKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 06F6250949BDC888DE3F127E /* Products */;
@@ -691,6 +697,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/DialogSearch;
 		};
+		67D8FB1A4DD5ABB8A0B6B377 /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloZeroKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SiloUI/Packages/SiloZeroKit;
+		};
 		8E95EE68ECE9D0AF02DBEFCB /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloPhosphor" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SiloUI/Packages/SiloPhosphor;
@@ -710,6 +720,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		A0092F4F002E750CFE4C58C6 /* SiloZeroKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SiloZeroKit;
+		};
 		A6A05230079C8BF6A3305CA1 /* SiloCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SiloCore;

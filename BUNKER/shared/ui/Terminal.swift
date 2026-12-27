@@ -1,6 +1,8 @@
+import Metal
 import SiloCanvas
 import SiloComponents
 import SiloCore
+import SiloZeroKit
 import SwiftUI
 
 enum Panel {
@@ -94,6 +96,29 @@ struct TerminalButton: SiloComponent {
     }
 }
 
+/// Only the display list changes renderer. Native views and SiloInteractionLayer
+/// keep ownership of focus, accessibility and input.
+struct TerminalSurface: View {
+    static let useCanvas = ProcessInfo.processInfo.arguments.contains("--canvas")
+        || MTLCreateSystemDefaultDevice() == nil
+
+    let scene: SiloCore.Scene
+    let glow: Double
+    var lines = GlyphLines()
+
+    var body: some View {
+        Group {
+            if Self.useCanvas {
+                SiloSurface(scene: scene, glow: glow, lines: lines)
+            } else {
+                SiloMetalSurface(scene: scene, glow: glow, motion: .instant, lines: lines)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The same SiloUI display list draws static instruments and actionable controls.
 struct Instrument: View {
     @Environment(\.colorSchemeContrast) private var contrast
@@ -108,20 +133,19 @@ struct Instrument: View {
     var body: some View {
         GeometryReader { proxy in
             let layout = SiloLayout(size: proxy.size) { content() }
-            SiloSurface(scene: layout.scene, glow: glow, lines: contrast == .increased ? .off : Panel.lines)
+            TerminalSurface(scene: layout.scene, glow: glow, lines: contrast == .increased ? .off : Panel.lines)
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
 struct Rail: View {
     var body: some View {
-        Instrument(glow: 0.55) {
-            SiloShape(ink: .phosphor, intensity: 0.95) { .fill($0) }
-        }
-        .frame(height: 3)
-        .shadow(color: Panel.mint.opacity(0.5), radius: 4)
+        // A solid rule needs no separate Metal drawable.
+        Panel.mint
+            .frame(height: 3)
+            .shadow(color: Panel.mint.opacity(0.5), radius: 4)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

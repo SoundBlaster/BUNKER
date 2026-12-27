@@ -1,4 +1,3 @@
-import SiloCanvas
 import SiloCore
 import SiloPhosphor
 import SwiftUI
@@ -71,7 +70,16 @@ struct InspectorBorder: View {
         }
 
         @MainActor var body: some View {
-            SiloSurface(scene: scene, glow: focused ? 0.5 : 0.16)
+            // Keep one drawable for the entire contour. Only its outer glow
+            // band may cover the native inspector under the opaque Metal layer.
+            TerminalSurface(scene: scene, glow: focused ? 0.5 : 0.16, lines: .off)
+                .mask {
+                    if TerminalSurface.useCanvas {
+                        Rectangle()
+                    } else {
+                        Rectangle().strokeBorder(lineWidth: 6)
+                    }
+                }
                 .overlay { light }
         }
     }
