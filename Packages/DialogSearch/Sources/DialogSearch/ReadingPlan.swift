@@ -8,6 +8,8 @@ public struct ReadingPlan: Sendable {
         public let first: Bool
         public let text: String
         public let matches: Bool
+        /// Original indices, so a local result can target the correct part of a long reply.
+        public let sourceRange: Range<String.Index>
     }
 
     public let blocks: [Block]
@@ -49,12 +51,19 @@ public struct ReadingPlan: Sendable {
                 let matched = !term.isEmpty && text.range(of: term, options: .caseInsensitive) != nil
                 if let target, start <= target, target < end || start == end { anchor = blocks.count }
                 blocks.append(Block(id: blocks.count, index: number, first: start == body.startIndex,
-                                    text: text, matches: matched))
+                                    text: text, matches: matched, sourceRange: start..<end))
                 start = end
             } while start < body.endIndex
         }
         self.anchor = anchor
         self.blocks = blocks
         self.matches = blocks.filter { $0.matches || $0.id == anchor }.map(\.id)
+    }
+
+    public func block(for location: Transcript.Location) -> Block? {
+        blocks.first { block in
+            guard block.index == location.message else { return false }
+            return location.range.map { block.sourceRange.contains($0.lowerBound) } ?? block.first
+        }
     }
 }

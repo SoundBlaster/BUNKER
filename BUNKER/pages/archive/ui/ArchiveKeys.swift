@@ -5,6 +5,7 @@ import DialogSearch
 /// Key positions keep the terminal bindings usable with a Russian input source.
 enum ArchiveKey: Equatable {
     case help, search, clear, submit, enterReader, back, filters, activateFilter
+    case toggleInspector, findInConversation, preview(Int), previewEdge(Int), visit, visitFollowing
     case cycle(Int), filter(Int), selectMode(Request.Mode), reset, select(Int), page(Int), edge(Int)
     case read(ReadingCommand.Action)
 
@@ -12,6 +13,10 @@ enum ArchiveKey: Equatable {
                         in pane: ArchiveNavigation.Pane) -> Self? {
         let modifiers = flags.intersection([.command, .shift, .control, .option])
         let shift = modifiers == .shift
+        if modifiers == [.command, .shift], code == kVK_ANSI_F { return .findInConversation }
+        if pane == .inspector, (modifiers == .command || modifiers == [.command, .shift]),
+           code == kVK_ANSI_G { return .preview(modifiers.contains(.shift) ? -1 : 1) }
+        if pane == .inspector, modifiers == .option, code == kVK_DownArrow { return .visitFollowing }
         if pane == .reader && modifiers == .option {
             switch code {
             case kVK_UpArrow: return .read(.message(-1))
@@ -22,6 +27,7 @@ enum ArchiveKey: Equatable {
         if modifiers == .command {
             switch code {
             case kVK_ANSI_F: return .search
+            case kVK_ANSI_I: return .toggleInspector
             case kVK_ANSI_Slash: return .help
             case kVK_ANSI_K: return .filters
             case kVK_ANSI_1: return .selectMode(.exact)
@@ -35,8 +41,17 @@ enum ArchiveKey: Equatable {
         }
         guard modifiers.isEmpty || shift else { return nil }
         if code == kVK_Tab { return .cycle(shift ? -1 : 1) }
-        if code == kVK_F1 || (pane != .query && code == kVK_ANSI_Slash && shift) { return .help }
+        if code == kVK_F1 || (pane != .query && pane != .inspector && code == kVK_ANSI_Slash && shift) { return .help }
         if code == kVK_Escape { return pane == .query ? .clear : .back }
+        if pane == .inspector {
+            guard !shift else { return nil }
+            switch code {
+            case kVK_Return, kVK_ANSI_KeypadEnter: return .visit
+            case kVK_UpArrow: return .preview(-1)
+            case kVK_DownArrow: return .preview(1)
+            default: return nil
+            }
+        }
         if pane == .query {
             guard !shift else { return nil }
             switch code {
@@ -79,13 +94,14 @@ enum ArchiveKey: Equatable {
         switch pane {
         case .reader: .read(.edge(direction))
         case .results: .edge(direction)
+        case .inspector: .previewEdge(direction)
         default: nil
         }
     }
 
     var repeats: Bool {
         switch self {
-        case .select, .page, .filter, .read: true
+        case .select, .page, .filter, .read, .preview: true
         default: false
         }
     }

@@ -5,7 +5,8 @@ extension ArchiveNavigation {
         switch pane {
         case .query: "↵ Список   ⇧Tab Фильтры   ⌘1–3 Режим   Esc Очистить"
         case .results: "↑↓ Выбор   ↵ Читать   / Поиск   ⌘K Фильтры"
-        case .reader: "↑↓ Строки   ⌥↑↓ Сообщения   N Фрагмент   Esc Список"
+        case .reader: "↑↓ Строки   ⌥↑↓ Сообщения   N Фрагмент   ⌘I Инспектор"
+        case .inspector: "↑↓ Выбор   ↵ Перейти   ⇧⌘C Цитата   Esc Закрыть"
         case .filters: "←→ Выбор   ↵ Открыть   ⌘0 Сброс   Esc Назад"
         }
     }
@@ -40,6 +41,10 @@ struct KeyboardHelp: View {
                         line("← →   ↵", "Выбрать и открыть фильтр")
                         line("↑ ↓   ↵", "Выбрать пункт и применить")
                         line("⌘0", "Сбросить фильтры")
+                        heading("ИНСПЕКТОР")
+                        line("⌘I   ⇧⌘F", "Вкл./выкл. или поиск в беседе")
+                        line("↑ ↓   ↵", "Выбрать и перейти к реплике")
+                        line("⇧⌘C  Esc", "Цитата или закрытие панели")
                     }
                     Divider().overlay(Panel.rule)
                     VStack(alignment: .leading, spacing: 9) {
@@ -52,8 +57,9 @@ struct KeyboardHelp: View {
                         line("G   ⇧G", "Начало и конец без Fn")
                         line("[   ]", "Сменить диалог при чтении")
                         line("N   ⇧N", "По фрагментам вперёд и назад")
-                        line("⌘G   ⇧⌘G", "Из любой панели к фрагменту")
+                        line("⌘G   ⇧⌘G", "По совпадениям в панели")
                         line("⌘↵", "Оригинал в ChatGPT")
+                        line("⌥↓", "Из инспектора к строке следом")
                         heading("АРХИВ")
                         line("⌘O   ⌘R", "Выбор папки и обновление")
                     }
@@ -61,7 +67,7 @@ struct KeyboardHelp: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 21).padding(.vertical, 14)
                 Panel.rule.frame(height: 1)
-                Text("Буквы и / работают вне поля ввода.   ⌘/   Справка")
+                Text("Буквы и / работают вне полей ввода.   ⌘/   Справка")
                     .terminalLabel().foregroundStyle(Panel.dim).frame(height: 34)
             }
             .frame(width: 816)

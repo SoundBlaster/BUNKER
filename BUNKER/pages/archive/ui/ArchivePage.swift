@@ -10,6 +10,8 @@ struct ArchivePage: View {
     @State private var navigation = ArchiveNavigation()
     @State private var menus = [ArchiveNavigation.Filter: UUID]()
     @State private var reading: ReadingCommand?
+    @State private var readingIndex = 0
+    @State private var inspector: ConversationInspector?
     @State private var visibleRows = 6
     @FocusState private var focused: ArchiveNavigation.Pane?
     private var typing: Bool { focused == .query }
@@ -22,6 +24,31 @@ struct ArchivePage: View {
     @AppStorage("archiveDirectory") private var saved = ""
 
     var body: some View {
+        console
+            .onAppear(perform: start)
+            .onChange(of: model.transcript?.conversationId) {
+                readingIndex = model.plan.flatMap { plan in plan.anchor.map { plan.blocks[$0].index } } ?? 0
+                if navigation.inspectorOpen { prepareInspector() }
+            }
+            .onChange(of: content) {
+                navigation.reconcile(content: content)
+                if content == .ready || content == .resultsOnly { focused = navigation.pane }
+            }
+            .onChange(of: model.request) {
+                if !model.request.hasFilters && navigation.filter == .reset { navigation.filter = .project }
+                navigation.closeInspector(content: content)
+                model.search(debounce: true)
+            }
+            .onChange(of: model.inventory != nil) {
+                guard model.inventory != nil, let folder = model.folder else { return }
+                focusSearch()
+                if !ProcessInfo.processInfo.arguments.contains("--temporary") {
+                    saved = folder.path
+                }
+            }
+    }
+
+    private var console: some View {
         VStack(spacing: 0) {
             Masthead(inventory: model.inventory, choose: choose, reload: reload)
             Rail()
@@ -48,27 +75,15 @@ struct ArchivePage: View {
             if navigation.help { KeyboardHelp { navigation.help = false } }
         }
         .background { WindowKeys(handle: handleKey).frame(width: 0, height: 0) }
-        .onAppear(perform: start)
         .onChange(of: navigation.pane) { focused = navigation.pane }
         .onChange(of: focused) {
             if focused == .query { navigation.focus(.query) }
+            if focused == .inspector && navigation.inspectorOpen { navigation.focus(.inspector) }
         }
-        .onChange(of: content) {
-            navigation.reconcile(content: content)
-            if content == .ready || content == .resultsOnly { focused = navigation.pane }
+        .onChange(of: navigation.inspectorOpen) {
+            if !navigation.inspectorOpen { inspector = nil }
         }
         .onChange(of: navigation.help) { if !navigation.help { focused = navigation.pane } }
-        .onChange(of: model.request.hasFilters) {
-            if !model.request.hasFilters && navigation.filter == .reset { navigation.filter = .project }
-        }
-        .onChange(of: model.request) { model.search(debounce: true) }
-        .onChange(of: model.inventory != nil) {
-            guard model.inventory != nil, let folder = model.folder else { return }
-            focusSearch()
-            if !ProcessInfo.processInfo.arguments.contains("--temporary") {
-                saved = folder.path
-            }
-        }
     }
 
     private var searchBar: some View {
@@ -147,19 +162,23 @@ struct ArchivePage: View {
             }
         } else {
             GeometryReader { proxy in
-                HStack(spacing: 10) {
+                let columns = ArchiveColumns(width: proxy.size.width, inspecting: navigation.inspectorOpen)
+                HStack(spacing: ArchiveColumns.gap) {
                     Results(hits: model.hits, selected: model.selected?.id, term: model.displayed.term, select: { hit in
                         navigation.focus(.results)
                         model.select(hit)
                     }, visibleRows: $visibleRows)
-                    .frame(width: min(max(345, proxy.size.width * 0.355), 565))
+                    .frame(width: columns.results)
                     .focusable(interactions: .edit)
                     .focusEffectDisabled()
                     .focused($focused, equals: .results)
                     .terminalFocus(navigation.pane == .results)
                     ZStack {
                         if let hit = model.selected, let transcript = model.transcript, let plan = model.plan {
-                            Reader(hit: hit, transcript: transcript, plan: plan, term: model.displayed.term, command: reading)
+                            Reader(hit: hit, transcript: transcript, plan: plan, term: model.displayed.term,
+                                   command: reading, inspecting: navigation.inspectorOpen,
+                                   compact: columns.reader < 480, toggleInspector: toggleInspector,
+                                   focusReader: { navigation.focus(.reader) }, onMessage: followReader)
                                 .id(hit.id.uuidString + ":" + model.displayed.term + ":" + String(plan.anchor ?? -1))
                         } else if let error = model.readError {
                             Notice(title: "Переписка недоступна", detail: error)
@@ -167,11 +186,25 @@ struct ArchivePage: View {
                             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }
+                    .frame(width: columns.reader)
                     .focusable(interactions: .edit)
                     .focusEffectDisabled()
                     .focused($focused, equals: .reader)
                     .terminalFocus(navigation.pane == .reader)
-                    .simultaneousGesture(TapGesture().onEnded { if content == .ready { navigation.focus(.reader) } })
+                    if navigation.inspectorOpen {
+                        ZStack {
+                            if let inspector, inspector.hit.id == model.transcript?.conversationId {
+                                Inspector(state: inspector, focus: $focused, pane: .inspector,
+                                          close: toggleInspector, visit: visit)
+                                    .id(inspector.hit.id)
+                            } else {
+                                ProgressView()
+                            }
+                        }
+                        .frame(width: columns.inspector)
+                        .frame(maxHeight: .infinity)
+                        .overlay { InspectorBorder(focused: navigation.pane == .inspector) }
+                    }
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
@@ -247,6 +280,41 @@ struct ArchivePage: View {
 }
 
 private extension ArchivePage {
+    func prepareInspector() {
+        guard let hit = model.selected, let transcript = model.transcript else {
+            inspector = nil
+            return
+        }
+        inspector = ConversationInspector(hit: hit, transcript: transcript, message: readingIndex)
+    }
+
+    func toggleInspector() {
+        if navigation.inspectorOpen {
+            navigation.closeInspector(content: content)
+        } else {
+            focusInspector()
+        }
+    }
+
+    func focusInspector() {
+        guard content == .ready, model.transcript != nil else { return }
+        if !navigation.inspectorOpen { prepareInspector() }
+        navigation.openInspector()
+        focused = .inspector
+    }
+
+    func followReader(_ message: Int) {
+        readingIndex = message
+        inspector?.follow(message: message)
+    }
+
+    func visit(_ location: Transcript.Location) {
+        guard navigation.inspectorOpen, inspector?.hit.id == model.transcript?.conversationId,
+              model.plan?.block(for: location) != nil else { return }
+        navigation.didVisitMessage()
+        reading = ReadingCommand(action: .inspect(location))
+    }
+
     func focusSearch() {
         navigation.focus(.query)
         focused = .query
@@ -283,6 +351,21 @@ private extension ArchivePage {
         }
         switch key {
         case .help: break
+        case .toggleInspector: toggleInspector()
+        case .findInConversation:
+            if navigation.pane == .inspector, let editor = event.window?.firstResponder as? NSTextView,
+               editor.isFieldEditor { editor.selectAll(nil) }
+            focusInspector()
+        case .preview(let direction): inspector?.step(direction)
+        case .previewEdge(let direction):
+            if let inspector { inspector.select(direction < 0 ? 0 : inspector.count - 1) }
+        case .visit:
+            if let target = inspector?.visit() { visit(target) }
+        case .visitFollowing:
+            if let inspector, let next = inspector.following {
+                inspector.selectFollowing()
+                visit(next)
+            }
         case .search:
             if typing, let editor = event.window?.firstResponder as? NSTextView, editor.isFieldEditor {
                 editor.selectAll(nil)

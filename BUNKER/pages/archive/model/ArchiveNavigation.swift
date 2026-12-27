@@ -3,13 +3,14 @@ import Foundation
 
 struct ArchiveNavigation {
     enum Pane: CaseIterable {
-        case query, results, reader, filters
+        case query, results, reader, inspector, filters
 
         var label: String {
             switch self {
             case .query: "ПОИСК"
             case .results: "СПИСОК"
             case .reader: "ТЕКСТ"
+            case .inspector: "ИНСПЕКТОР"
             case .filters: "ФИЛЬТРЫ"
             }
         }
@@ -41,6 +42,30 @@ struct ArchiveNavigation {
     var filter: Filter = .project
     var help = false
     private var beforeFilters: Pane = .query
+    private var beforeInspector: Pane?
+    var inspectorOpen: Bool { beforeInspector != nil }
+
+    mutating func openInspector() {
+        if !inspectorOpen { beforeInspector = pane }
+        focus(.inspector)
+    }
+
+    mutating func didVisitMessage() {
+        guard inspectorOpen else { return }
+        beforeInspector = .reader
+    }
+
+    mutating func closeInspector(content: Content) {
+        dismissInspector()
+        reconcile(content: content)
+    }
+
+    private mutating func dismissInspector() {
+        guard let previous = beforeInspector else { return }
+        beforeInspector = nil
+        if pane == .inspector { pane = previous }
+        if beforeFilters == .inspector { beforeFilters = .reader }
+    }
 
     mutating func focus(_ next: Pane) {
         if next == .filters && pane != .filters { beforeFilters = pane }
@@ -50,6 +75,7 @@ struct ArchiveNavigation {
     mutating func cycle(_ direction: Int, content: Content) {
         let panes = Pane.allCases.filter {
             ($0 != .results || content.hasResults) && ($0 != .reader || content.hasReader)
+                && ($0 != .inspector || inspectorOpen && content.hasReader)
         }
         focus(Self.next(in: panes, from: pane, by: direction))
     }
@@ -64,12 +90,15 @@ struct ArchiveNavigation {
         case .query: break
         case .results: pane = .query
         case .reader: pane = .results
+        case .inspector: dismissInspector()
         case .filters: pane = beforeFilters
         }
         reconcile(content: content)
     }
 
     mutating func reconcile(content: Content) {
+        if !content.hasReader { dismissInspector() }
+        if pane == .inspector && !inspectorOpen { pane = .reader }
         if pane == .reader && !content.hasReader { pane = .results }
         if pane == .results && !content.hasResults { pane = .query }
     }
