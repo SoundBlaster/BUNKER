@@ -190,3 +190,42 @@ private func demoInspector(message: Int = 0) throws -> ConversationInspector {
     #expect(end.elements.first?.traceID == "inspector.border")
     #expect(Sweep(size: size, focused: true, elapsed: 1000).scene == end)
 }
+
+@Test(arguments: [CGSize(width: 272, height: 338), CGSize(width: 383, height: 713),
+                  CGSize(width: 416, height: 1040)])
+func inspectorLightFollowsTheBeamAroundEveryCorner(size: CGSize) throws {
+    typealias Sweep = InspectorBorder.Sweep
+    // Sample both sides of each corner, including the closing edge.
+    for frame in 1..<60 {
+        let t = Sweep.pass * Double(frame) / 60
+        let sweep = Sweep(size: size, focused: true, elapsed: t)
+        let light = try #require(sweep.light)
+        guard case let .path(points, _) = sweep.scene.elements.first?.primitive else {
+            Issue.record("Missing active phosphor stroke")
+            return
+        }
+        let tip = try #require(points.last)
+        #expect(hypot(tip.x - light.head.x, tip.y - light.head.y) < 0.1)
+        let span = light.segment.boundingRect
+        let length = 2 * (size.width + size.height - 3.4) * min(t, Sweep.trail) / Sweep.pass
+        #expect(abs(span.width + span.height - length) < 0.1)
+    }
+}
+
+@Test func inspectorLightFadesOnceAndLeavesTheStaticFocusBorder() throws {
+    typealias Sweep = InspectorBorder.Sweep
+    let size = CGSize(width: 383, height: 713)
+    #expect(Sweep(size: .zero, focused: true, elapsed: 0.1).light == nil)
+    #expect(Sweep(size: size, focused: true, elapsed: 0).light == nil)
+    let fading = Sweep(size: size, focused: true, elapsed: Sweep.pass + Sweep.trail / 2)
+    let light = try #require(fading.light)
+    #expect(abs(light.energy - 0.5) < 0.001)
+    #expect(abs(light.head.x - 0.85) < 0.1)
+    #expect(abs(light.head.y - 0.85) < 0.1)
+    for focused in [true, false] {
+        let final = Sweep(size: size, focused: focused, elapsed: Sweep.duration)
+        #expect(final.light == nil)
+        #expect(final.scene.elements.count == 1)
+        #expect(final.scene.elements.first?.intensity == (focused ? 0.92 : 0.4))
+    }
+}
