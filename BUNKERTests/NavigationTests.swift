@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Testing
-@testable import SiloSearch
+@testable import BUNKER
 
 @Test func tabReachesEachPaneInBothDirections() {
     var nav = ArchiveNavigation()

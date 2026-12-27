@@ -1,0 +1,686 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		064E879D37EA06C5A7820B26 /* WindowKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB980F24833961712C36A7A /* WindowKeys.swift */; };
+		17FD43516578F11A7BFF9D79 /* ArchivePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F10C7F3E37BF8E1F0AAD84F /* ArchivePage.swift */; };
+		1B21F396487B21F2562430E8 /* BUNKERApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D292CCBD4DB1DDC514193A0B /* BUNKERApp.swift */; };
+		1C763F0FBC498DADBCD96CB4 /* ArchiveKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 634D464199DEF5E2ECFF2BD4 /* ArchiveKeys.swift */; };
+		230C9EE618A0FF919A2E0408 /* OptionMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1E1DAFAC1F3F41B797EF89A /* OptionMenu.swift */; };
+		27B0CCD47D94432618A820BB /* SiloComponents in Frameworks */ = {isa = PBXBuildFile; productRef = E6530EE041FECDB0B467A7B2 /* SiloComponents */; };
+		3193F501F786E346B101C1C8 /* Results.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDA0949F50E1E015B698DA2D /* Results.swift */; };
+		495AC3BA1441CAC842ADFAFA /* ArchiveNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E32BCAF050EEA4739255DF /* ArchiveNavigation.swift */; };
+		5C1FEFFBECFD786F553EFD45 /* SiloCanvas in Frameworks */ = {isa = PBXBuildFile; productRef = E7C682816F2A03ED6617D368 /* SiloCanvas */; };
+		7AC13E3F2082ECC96DE294E9 /* SiloCore in Frameworks */ = {isa = PBXBuildFile; productRef = A6A05230079C8BF6A3305CA1 /* SiloCore */; };
+		7BC74BCD0E681A2C0002A120 /* DialogSearch in Frameworks */ = {isa = PBXBuildFile; productRef = C862F3CAAC8BAECF6F99EA61 /* DialogSearch */; };
+		853F0384EC6BF7FA359D5235 /* ArchiveModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE59069A67E9AAD3BB213888 /* ArchiveModel.swift */; };
+		87C3BAFB77AED87442B08ACE /* Terminal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24BE0E9BB7E45C9A083E97F /* Terminal.swift */; };
+		89F866A67045C1F557561D1A /* SearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E23E9181B7E23AB2ED4FB4 /* SearchTests.swift */; };
+		9470FF1D8534DF85BF0BAEEC /* KeyboardHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A27AD65D28CF03EC504D504 /* KeyboardHelp.swift */; };
+		9E38E8E3EBD13F87AFA2FE0C /* Reader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33E1A14E5B267F8810551757 /* Reader.swift */; };
+		AF858C0C79DCBD39F58C944E /* SiloSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = B2BDBF4D21DBF169881A445C /* SiloSwiftUI */; };
+		BA7469FCC3B529E5246FD221 /* DialogSearch in Frameworks */ = {isa = PBXBuildFile; productRef = FBD11D7003FE264643AF3801 /* DialogSearch */; };
+		CCEC8888613B45BFB6677231 /* NavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F334017F8A1357387B4767D7 /* NavigationTests.swift */; };
+		DA1AE4D683305EE51EC2915B /* Console.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90D424AA377CCAC17FD447D2 /* Console.swift */; };
+		F2672BAA65DE370E517D6BF5 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = ECA374E0D4D3AA3607CDEF16 /* AppIcon.icon */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		44018B177FCE81BDED9E2DCA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BE7118185737F564714704B0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 38EA2BEE1CA30A47DBBD50CA;
+			remoteInfo = BUNKER;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0F10C7F3E37BF8E1F0AAD84F /* ArchivePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchivePage.swift; sourceTree = "<group>"; };
+		1EB980F24833961712C36A7A /* WindowKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowKeys.swift; sourceTree = "<group>"; };
+		33E1A14E5B267F8810551757 /* Reader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reader.swift; sourceTree = "<group>"; };
+		52E32BCAF050EEA4739255DF /* ArchiveNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveNavigation.swift; sourceTree = "<group>"; };
+		617534A71DE5F9948E111E3C /* BUNKERTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BUNKERTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		634D464199DEF5E2ECFF2BD4 /* ArchiveKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveKeys.swift; sourceTree = "<group>"; };
+		65E23E9181B7E23AB2ED4FB4 /* SearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchTests.swift; sourceTree = "<group>"; };
+		770B926DF38E02478B0C0495 /* SiloComponents */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloComponents; path = ../SiloUI/Packages/SiloComponents; sourceTree = SOURCE_ROOT; };
+		8A27AD65D28CF03EC504D504 /* KeyboardHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardHelp.swift; sourceTree = "<group>"; };
+		90D424AA377CCAC17FD447D2 /* Console.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Console.swift; sourceTree = "<group>"; };
+		919E0B79ABAB210B9EA9F73E /* SiloCanvas */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloCanvas; path = ../SiloUI/Packages/SiloCanvas; sourceTree = SOURCE_ROOT; };
+		9465F821FA7C361E3EBDBAAC /* DialogSearch */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DialogSearch; path = Packages/DialogSearch; sourceTree = SOURCE_ROOT; };
+		A24BE0E9BB7E45C9A083E97F /* Terminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Terminal.swift; sourceTree = "<group>"; };
+		B1E1DAFAC1F3F41B797EF89A /* OptionMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptionMenu.swift; sourceTree = "<group>"; };
+		B910005BAA6063EF8928CFE5 /* SiloCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloCore; path = ../SiloUI/Packages/SiloCore; sourceTree = SOURCE_ROOT; };
+		BDA0949F50E1E015B698DA2D /* Results.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Results.swift; sourceTree = "<group>"; };
+		BE59069A67E9AAD3BB213888 /* ArchiveModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveModel.swift; sourceTree = "<group>"; };
+		D292CCBD4DB1DDC514193A0B /* BUNKERApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BUNKERApp.swift; sourceTree = "<group>"; };
+		DA44F33EDD8A987EF0C86B70 /* BUNKER.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BUNKER.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		ECA374E0D4D3AA3607CDEF16 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		EEAE344CB0C2E3746E6B5B5D /* SiloInteraction */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloInteraction; path = ../SiloUI/Packages/SiloInteraction; sourceTree = SOURCE_ROOT; };
+		F334017F8A1357387B4767D7 /* NavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		63D4F13A7D644D7EACD42B03 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BA7469FCC3B529E5246FD221 /* DialogSearch in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9799191D77D93F4EEDE6B2F5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7BC74BCD0E681A2C0002A120 /* DialogSearch in Frameworks */,
+				7AC13E3F2082ECC96DE294E9 /* SiloCore in Frameworks */,
+				27B0CCD47D94432618A820BB /* SiloComponents in Frameworks */,
+				5C1FEFFBECFD786F553EFD45 /* SiloCanvas in Frameworks */,
+				AF858C0C79DCBD39F58C944E /* SiloSwiftUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0523389E59C9C8A2237B9EC0 /* transcript */ = {
+			isa = PBXGroup;
+			children = (
+				5A40C1AB095AD14D626ED379 /* ui */,
+			);
+			path = transcript;
+			sourceTree = "<group>";
+		};
+		06F6250949BDC888DE3F127E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DA44F33EDD8A987EF0C86B70 /* BUNKER.app */,
+				617534A71DE5F9948E111E3C /* BUNKERTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		08E3F617941519D9E4E5B730 /* ui */ = {
+			isa = PBXGroup;
+			children = (
+				634D464199DEF5E2ECFF2BD4 /* ArchiveKeys.swift */,
+				0F10C7F3E37BF8E1F0AAD84F /* ArchivePage.swift */,
+				90D424AA377CCAC17FD447D2 /* Console.swift */,
+				8A27AD65D28CF03EC504D504 /* KeyboardHelp.swift */,
+			);
+			path = ui;
+			sourceTree = "<group>";
+		};
+		2E52A3FC8D5CC23001DE1136 /* results */ = {
+			isa = PBXGroup;
+			children = (
+				A1CC0958CEC22720689EF35A /* ui */,
+			);
+			path = results;
+			sourceTree = "<group>";
+		};
+		421CEFD3107B0DA56C3328E5 = {
+			isa = PBXGroup;
+			children = (
+				BEF8FF866592144C3350024D /* BUNKER */,
+				BE98ECA07E12056A3BD1B7D3 /* BUNKERTests */,
+				7DC569E7D351332AB06107FE /* Packages */,
+				BA53E0A60D9E4919EC437661 /* Resources */,
+				06F6250949BDC888DE3F127E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		4B009044F73E9C754CAB2830 /* entrypoint */ = {
+			isa = PBXGroup;
+			children = (
+				D292CCBD4DB1DDC514193A0B /* BUNKERApp.swift */,
+			);
+			path = entrypoint;
+			sourceTree = "<group>";
+		};
+		589D440A598FFAEB4F69ACD0 /* archive */ = {
+			isa = PBXGroup;
+			children = (
+				61E51C1D62DD94F41C8A7508 /* model */,
+				08E3F617941519D9E4E5B730 /* ui */,
+			);
+			path = archive;
+			sourceTree = "<group>";
+		};
+		5A40C1AB095AD14D626ED379 /* ui */ = {
+			isa = PBXGroup;
+			children = (
+				33E1A14E5B267F8810551757 /* Reader.swift */,
+			);
+			path = ui;
+			sourceTree = "<group>";
+		};
+		61E51C1D62DD94F41C8A7508 /* model */ = {
+			isa = PBXGroup;
+			children = (
+				BE59069A67E9AAD3BB213888 /* ArchiveModel.swift */,
+				52E32BCAF050EEA4739255DF /* ArchiveNavigation.swift */,
+			);
+			path = model;
+			sourceTree = "<group>";
+		};
+		6E7D2F80E5CFF02910D4B8EE /* shared */ = {
+			isa = PBXGroup;
+			children = (
+				6F46A59077A0B7AF6A3246D5 /* ui */,
+			);
+			path = shared;
+			sourceTree = "<group>";
+		};
+		6F46A59077A0B7AF6A3246D5 /* ui */ = {
+			isa = PBXGroup;
+			children = (
+				B1E1DAFAC1F3F41B797EF89A /* OptionMenu.swift */,
+				A24BE0E9BB7E45C9A083E97F /* Terminal.swift */,
+				1EB980F24833961712C36A7A /* WindowKeys.swift */,
+			);
+			path = ui;
+			sourceTree = "<group>";
+		};
+		7DC569E7D351332AB06107FE /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				9465F821FA7C361E3EBDBAAC /* DialogSearch */,
+				919E0B79ABAB210B9EA9F73E /* SiloCanvas */,
+				770B926DF38E02478B0C0495 /* SiloComponents */,
+				B910005BAA6063EF8928CFE5 /* SiloCore */,
+				EEAE344CB0C2E3746E6B5B5D /* SiloInteraction */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		9393001A1C8F07C41E60927B /* widgets */ = {
+			isa = PBXGroup;
+			children = (
+				2E52A3FC8D5CC23001DE1136 /* results */,
+				0523389E59C9C8A2237B9EC0 /* transcript */,
+			);
+			path = widgets;
+			sourceTree = "<group>";
+		};
+		A1CC0958CEC22720689EF35A /* ui */ = {
+			isa = PBXGroup;
+			children = (
+				BDA0949F50E1E015B698DA2D /* Results.swift */,
+			);
+			path = ui;
+			sourceTree = "<group>";
+		};
+		B7FC07CFDB24BC036D09C336 /* pages */ = {
+			isa = PBXGroup;
+			children = (
+				589D440A598FFAEB4F69ACD0 /* archive */,
+			);
+			path = pages;
+			sourceTree = "<group>";
+		};
+		BA53E0A60D9E4919EC437661 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				ECA374E0D4D3AA3607CDEF16 /* AppIcon.icon */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		BE98ECA07E12056A3BD1B7D3 /* BUNKERTests */ = {
+			isa = PBXGroup;
+			children = (
+				F334017F8A1357387B4767D7 /* NavigationTests.swift */,
+				65E23E9181B7E23AB2ED4FB4 /* SearchTests.swift */,
+			);
+			path = BUNKERTests;
+			sourceTree = "<group>";
+		};
+		BEF8FF866592144C3350024D /* BUNKER */ = {
+			isa = PBXGroup;
+			children = (
+				D0668451F01C5E32DFC7EE42 /* app */,
+				B7FC07CFDB24BC036D09C336 /* pages */,
+				6E7D2F80E5CFF02910D4B8EE /* shared */,
+				9393001A1C8F07C41E60927B /* widgets */,
+			);
+			path = BUNKER;
+			sourceTree = "<group>";
+		};
+		D0668451F01C5E32DFC7EE42 /* app */ = {
+			isa = PBXGroup;
+			children = (
+				4B009044F73E9C754CAB2830 /* entrypoint */,
+			);
+			path = app;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		38EA2BEE1CA30A47DBBD50CA /* BUNKER */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3AA8E1475CC3D13A82D9D8AD /* Build configuration list for PBXNativeTarget "BUNKER" */;
+			buildPhases = (
+				29750F200ECBCE7110BA6439 /* Sources */,
+				682B69A461E7DDE53F23B0EC /* Resources */,
+				9799191D77D93F4EEDE6B2F5 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BUNKER;
+			packageProductDependencies = (
+				C862F3CAAC8BAECF6F99EA61 /* DialogSearch */,
+				A6A05230079C8BF6A3305CA1 /* SiloCore */,
+				E6530EE041FECDB0B467A7B2 /* SiloComponents */,
+				E7C682816F2A03ED6617D368 /* SiloCanvas */,
+				B2BDBF4D21DBF169881A445C /* SiloSwiftUI */,
+			);
+			productName = BUNKER;
+			productReference = DA44F33EDD8A987EF0C86B70 /* BUNKER.app */;
+			productType = "com.apple.product-type.application";
+		};
+		DAB05B7484C4C15442141275 /* BUNKERTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2A75F16EEFDD4EA701062BED /* Build configuration list for PBXNativeTarget "BUNKERTests" */;
+			buildPhases = (
+				FC0B71F549091276276101DF /* Sources */,
+				63D4F13A7D644D7EACD42B03 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5F4179FC862384893E51A43B /* PBXTargetDependency */,
+			);
+			name = BUNKERTests;
+			packageProductDependencies = (
+				FBD11D7003FE264643AF3801 /* DialogSearch */,
+			);
+			productName = BUNKERTests;
+			productReference = 617534A71DE5F9948E111E3C /* BUNKERTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		BE7118185737F564714704B0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					38EA2BEE1CA30A47DBBD50CA = {
+						ProvisioningStyle = Manual;
+					};
+					DAB05B7484C4C15442141275 = {
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = B09B4FFF79AA2BB715D1073C /* Build configuration list for PBXProject "BUNKER" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 421CEFD3107B0DA56C3328E5;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5D86BA45629E08F6EC9ADD52 /* XCLocalSwiftPackageReference "Packages/DialogSearch" */,
+				5CDDE940BD3DC7661C6A1BCD /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloCanvas" */,
+				9551073E3BDC0C8E6B846BDD /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloComponents" */,
+				B56719809D6C98AB1111418F /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloCore" */,
+				CD0FB88DE48D525E43562181 /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloInteraction" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 06F6250949BDC888DE3F127E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				38EA2BEE1CA30A47DBBD50CA /* BUNKER */,
+				DAB05B7484C4C15442141275 /* BUNKERTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		682B69A461E7DDE53F23B0EC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F2672BAA65DE370E517D6BF5 /* AppIcon.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		29750F200ECBCE7110BA6439 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1C763F0FBC498DADBCD96CB4 /* ArchiveKeys.swift in Sources */,
+				853F0384EC6BF7FA359D5235 /* ArchiveModel.swift in Sources */,
+				495AC3BA1441CAC842ADFAFA /* ArchiveNavigation.swift in Sources */,
+				17FD43516578F11A7BFF9D79 /* ArchivePage.swift in Sources */,
+				1B21F396487B21F2562430E8 /* BUNKERApp.swift in Sources */,
+				DA1AE4D683305EE51EC2915B /* Console.swift in Sources */,
+				9470FF1D8534DF85BF0BAEEC /* KeyboardHelp.swift in Sources */,
+				230C9EE618A0FF919A2E0408 /* OptionMenu.swift in Sources */,
+				9E38E8E3EBD13F87AFA2FE0C /* Reader.swift in Sources */,
+				3193F501F786E346B101C1C8 /* Results.swift in Sources */,
+				87C3BAFB77AED87442B08ACE /* Terminal.swift in Sources */,
+				064E879D37EA06C5A7820B26 /* WindowKeys.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FC0B71F549091276276101DF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CCEC8888613B45BFB6677231 /* NavigationTests.swift in Sources */,
+				89F866A67045C1F557561D1A /* SearchTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5F4179FC862384893E51A43B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 38EA2BEE1CA30A47DBBD50CA /* BUNKER */;
+			targetProxy = 44018B177FCE81BDED9E2DCA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		037206C56DAE744B6C281C67 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		0C9E84A14C0500E89AC5A5FE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_KEY_CFBundleDisplayName = BUNKER;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "BUNKER читает выбранную локальную копию ваших диалогов.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.SiloSearch;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		1C09A6B53F9747A85D05DB2D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.BUNKERTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BUNKER.app/Contents/MacOS/BUNKER";
+			};
+			name = Debug;
+		};
+		7B65BCF6AFD84049D0E0E35B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.BUNKERTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BUNKER.app/Contents/MacOS/BUNKER";
+			};
+			name = Release;
+		};
+		C97AB3E707ED58C92AC4481F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_KEY_CFBundleDisplayName = BUNKER;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "BUNKER читает выбранную локальную копию ваших диалогов.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.SiloSearch;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		F8FEB51F6E9E72A455F638AF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2A75F16EEFDD4EA701062BED /* Build configuration list for PBXNativeTarget "BUNKERTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1C09A6B53F9747A85D05DB2D /* Debug */,
+				7B65BCF6AFD84049D0E0E35B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3AA8E1475CC3D13A82D9D8AD /* Build configuration list for PBXNativeTarget "BUNKER" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C97AB3E707ED58C92AC4481F /* Debug */,
+				0C9E84A14C0500E89AC5A5FE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B09B4FFF79AA2BB715D1073C /* Build configuration list for PBXProject "BUNKER" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F8FEB51F6E9E72A455F638AF /* Debug */,
+				037206C56DAE744B6C281C67 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		5CDDE940BD3DC7661C6A1BCD /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloCanvas" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SiloUI/Packages/SiloCanvas;
+		};
+		5D86BA45629E08F6EC9ADD52 /* XCLocalSwiftPackageReference "Packages/DialogSearch" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/DialogSearch;
+		};
+		9551073E3BDC0C8E6B846BDD /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloComponents" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SiloUI/Packages/SiloComponents;
+		};
+		B56719809D6C98AB1111418F /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SiloUI/Packages/SiloCore;
+		};
+		CD0FB88DE48D525E43562181 /* XCLocalSwiftPackageReference "../SiloUI/Packages/SiloInteraction" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SiloUI/Packages/SiloInteraction;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A6A05230079C8BF6A3305CA1 /* SiloCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SiloCore;
+		};
+		B2BDBF4D21DBF169881A445C /* SiloSwiftUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SiloSwiftUI;
+		};
+		C862F3CAAC8BAECF6F99EA61 /* DialogSearch */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DialogSearch;
+		};
+		E6530EE041FECDB0B467A7B2 /* SiloComponents */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SiloComponents;
+		};
+		E7C682816F2A03ED6617D368 /* SiloCanvas */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SiloCanvas;
+		};
+		FBD11D7003FE264643AF3801 /* DialogSearch */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DialogSearch;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = BE7118185737F564714704B0 /* Project object */;
+}

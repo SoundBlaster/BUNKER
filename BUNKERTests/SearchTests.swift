@@ -1,7 +1,7 @@
 import DialogSearch
 import SwiftUI
 import Testing
-@testable import SiloSearch
+@testable import BUNKER
 
 @MainActor
 @Test func periodIncludesTodayAndResetsWithOtherFilters() throws {

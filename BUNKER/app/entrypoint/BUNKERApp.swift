@@ -1,9 +1,9 @@
 import SwiftUI
 
 @main
-struct SiloSearchApp: App {
+struct BUNKERApp: App {
     var body: some Scene {
-        Window("SiloSearch", id: "archive") {
+        Window("BUNKER", id: "archive") {
             if !ProcessInfo.processInfo.environment.keys.contains("XCTestConfigurationFilePath") {
                 ArchivePage()
                     .frame(minWidth: 890, minHeight: 550)

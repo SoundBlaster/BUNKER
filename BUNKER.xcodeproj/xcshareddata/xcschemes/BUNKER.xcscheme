@@ -15,10 +15,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "E1DD7FFDA3C5859BDEF2901A"
-               BuildableName = "SiloSearch.app"
-               BlueprintName = "SiloSearch"
-               ReferencedContainer = "container:SiloSearch.xcodeproj">
+               BlueprintIdentifier = "38EA2BEE1CA30A47DBBD50CA"
+               BuildableName = "BUNKER.app"
+               BlueprintName = "BUNKER"
+               ReferencedContainer = "container:BUNKER.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -32,10 +32,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "E1DD7FFDA3C5859BDEF2901A"
-            BuildableName = "SiloSearch.app"
-            BlueprintName = "SiloSearch"
-            ReferencedContainer = "container:SiloSearch.xcodeproj">
+            BlueprintIdentifier = "38EA2BEE1CA30A47DBBD50CA"
+            BuildableName = "BUNKER.app"
+            BlueprintName = "BUNKER"
+            ReferencedContainer = "container:BUNKER.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -44,10 +44,10 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "B68D237174A2E9644B929E3F"
-               BuildableName = "SiloSearchTests.xctest"
-               BlueprintName = "SiloSearchTests"
-               ReferencedContainer = "container:SiloSearch.xcodeproj">
+               BlueprintIdentifier = "DAB05B7484C4C15442141275"
+               BuildableName = "BUNKERTests.xctest"
+               BlueprintName = "BUNKERTests"
+               ReferencedContainer = "container:BUNKER.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -68,10 +68,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "E1DD7FFDA3C5859BDEF2901A"
-            BuildableName = "SiloSearch.app"
-            BlueprintName = "SiloSearch"
-            ReferencedContainer = "container:SiloSearch.xcodeproj">
+            BlueprintIdentifier = "38EA2BEE1CA30A47DBBD50CA"
+            BuildableName = "BUNKER.app"
+            BlueprintName = "BUNKER"
+            ReferencedContainer = "container:BUNKER.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -85,10 +85,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "E1DD7FFDA3C5859BDEF2901A"
-            BuildableName = "SiloSearch.app"
-            BlueprintName = "SiloSearch"
-            ReferencedContainer = "container:SiloSearch.xcodeproj">
+            BlueprintIdentifier = "38EA2BEE1CA30A47DBBD50CA"
+            BuildableName = "BUNKER.app"
+            BlueprintName = "BUNKER"
+            ReferencedContainer = "container:BUNKER.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

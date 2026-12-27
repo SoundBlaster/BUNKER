@@ -20,12 +20,12 @@ struct Masthead: View {
                             SiloShape(.fill(CGRect(x: offset, y: Double(i) * 5 + 2, width: i == 2 ? 23 : 17, height: 3)))
                         }
                     }.frame(width: 25, height: 26)
-                    SiloText("SILOSEARCH", size: 21, ink: .highlight, font: .terminal).frame(width: 132)
+                    SiloText("BUNKER", size: 21, ink: .highlight, font: .terminal).frame(width: 82)
                 }
             }
-            .frame(width: 171, height: 34)
+            .frame(width: 121, height: 34)
             .accessibilityElement()
-            .accessibilityLabel("SiloSearch")
+            .accessibilityLabel("BUNKER")
             Text("/").foregroundStyle(Panel.mint.opacity(0.55))
             Text("АРХИВ ДИАЛОГОВ").font(Panel.label).tracking(1.5).foregroundStyle(Panel.mint)
             Spacer()
