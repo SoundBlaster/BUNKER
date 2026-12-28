@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify approved SwiftUI reference images
+        run: shasum -a 256 -c Docs/VisualBaseline/SHA256SUMS
       - name: Check FSD boundaries
         run: |
           archive="$RUNNER_TEMP/fsd-ios.tar.gz"

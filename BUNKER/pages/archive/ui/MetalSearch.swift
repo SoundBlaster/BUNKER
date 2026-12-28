@@ -14,8 +14,11 @@ struct MetalSearch: View {
 
     @Environment(\.displayEffects) private var effects
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+
     var body: some View {
-        let state = SearchFrame(model, effects: effects)
+        let state = SearchFrame(model, effects: effects, reduceMotion: reduceMotion, highContrast: contrast == .increased)
         SiloInteractiveSurface(makePage: { SearchPage(model: model) }) { page, canvas in
             page.choose = choose
             page.reload = reload
@@ -31,6 +34,7 @@ struct SearchFrame {
     let selected: Hit?
     let query: String
     let term: String
+    let elapsed: Int?
     let projects: Int
     let count: Int?
     let pending: Bool
@@ -46,8 +50,18 @@ struct SearchFrame {
     let effects: DisplayEffects
     var waiting: Bool { error == nil && (pending || selected != nil && transcript == nil) }
 
-    @MainActor init(_ model: ArchiveModel, effects: DisplayEffects = .init()) {
-        self.effects = effects
+    let reduceMotion: Bool
+    let highContrast: Bool
+
+    func allows(_ id: String) -> Bool {
+        !(id == "lines" && highContrast || id == "beam" && reduceMotion)
+    }
+
+    @MainActor init(_ model: ArchiveModel, effects: DisplayEffects = .init(),
+                    reduceMotion: Bool = false, highContrast: Bool = false) {
+        self.reduceMotion = reduceMotion
+        self.highContrast = highContrast
+        self.effects = effects.resolved(reduceMotion: reduceMotion, highContrast: highContrast)
         request = model.request
         dropdowns = [FilterMenuKind.project, .role, .period].map { kind in
             let state = kind.selection(in: model)
@@ -59,6 +73,7 @@ struct SearchFrame {
         pending = model.loading || model.searching || model.request != model.displayed && model.inventory != nil
         hits = pending ? [] : model.hits
         selected = pending ? nil : model.selected
+        elapsed = model.elapsed
         projects = model.inventory?.projects.count ?? 0
         count = model.inventory?.recent.count
         error = model.error ?? model.readError
@@ -111,9 +126,18 @@ final class SearchPage: ZeroKitPageController {
     var revealInspector = true
     var revealSelection = true
     private var scrolling = "list"
-    private var bookmarks = [UUID: (String, MetalTranscript.Position)]()
+    private struct Bookmark {
+        let term: String
+        let position: MetalTranscript.Position
+        let visitedID: String?
+        let fragment: Int?
+    }
+    private var bookmarks = [UUID: Bookmark]()
     private var submitted: Request?
-    static let rowHeight: CGFloat = 62
+    var resultRows = VirtualListLayout()
+    static func rowHeight(_ hit: Hit) -> Float {
+        hit.role != "title" && hit.snippet?.isEmpty == false ? 102 : 62
+    }
 
     init(model: ArchiveModel) {
         self.model = model
@@ -144,7 +168,7 @@ final class SearchPage: ZeroKitPageController {
         let initial = self.canvas == nil
         if self.canvas !== canvas { finish.install(on: canvas) }
         // Full-frame bloom also affects body text and filled areas. Match the softer per-label treatment.
-        finish.glow = next.effects.glow * 0.34
+        finish.glow = next.effects.glow * 0.19
         finish.lines = next.effects.lines * 0.65
         if !next.effects.beam { beamStart = nil }
         if initial || next.waiting != frame.waiting || next.request != frame.request || next.readingID != frame.readingID {
@@ -167,23 +191,29 @@ final class SearchPage: ZeroKitPageController {
         if next.count == nil, filters.kind != nil { closeFilter(); setFocus("query") }
         if initial || next.readingID != frame.readingID || next.message?.messageId != frame.message?.messageId {
             if let id = frame.selected?.id, let position = book.current {
-                bookmarks[id] = (frame.term, position)
+                let visitedID = book.visitedMessage.flatMap { frame.transcript?.messages[$0].messageId }
+                bookmarks[id] = Bookmark(term: frame.term, position: position,
+                                         visitedID: visitedID, fragment: book.fragment)
             }
             closeInspector()
             book = MetalTranscript()
             reader = ScrollAxisState()
             if let hit = next.selected, let message = next.message {
-                if let saved = bookmarks[hit.id], saved.0 == next.term,
-                   next.transcript?.messages.contains(where: { $0.messageId == saved.1.messageID }) == true {
-                    book.pending = saved.1
+                if let saved = bookmarks[hit.id], saved.term == next.term,
+                   next.transcript?.messages.contains(where: { $0.messageId == saved.position.messageID }) == true {
+                    book.pending = saved.position
+                    book.visitedMessage = next.transcript?.messages.firstIndex { $0.messageId == saved.visitedID }
+                    if let index = saved.fragment, next.plan?.matches.indices.contains(index) == true {
+                        book.fragment = index
+                    }
                 } else {
                     let text = message.content
                     let start = hit.offset.flatMap { text.index(text.startIndex, offsetBy: max(0, $0), limitedBy: text.endIndex) }
                         ?? text.localizedStandardRange(of: next.term)?.lowerBound ?? text.startIndex
-                    book.pending = .init(messageID: message.messageId, utf16: start.utf16Offset(in: text), inset: -38)
+                    book.pending = .init(messageID: message.messageId, utf16: start.utf16Offset(in: text), inset: -MetalTranscript.headerHeight)
                 }
             }
-            if ["find", "previous", "next", "close-inspector", "quote", "source"].contains(focus) || focus.hasPrefix("inspect") {
+            if ["find", "clear-find", "following", "previous", "next", "close-inspector", "quote", "source", "origin", "earlier", "later"].contains(focus) || focus.hasPrefix("inspect") {
                 setFocus(next.selected.map(Self.rowID) ?? "query")
             }
         }
@@ -194,6 +224,7 @@ final class SearchPage: ZeroKitPageController {
             }
         }
         if next.pending { results = ScrollAxisState() }
+        if focus == "clear-query" && next.query.isEmpty { setFocus("query") }
         if let submitted {
             if submitted != model.request { self.submitted = nil }
             else if !next.pending {
@@ -201,7 +232,12 @@ final class SearchPage: ZeroKitPageController {
                 if let hit = next.selected { setFocus(Self.rowID(hit)) }
             }
         }
+        if initial || frame.hits.count != next.hits.count || frame.request != next.request ||
+            !frame.hits.elementsEqual(next.hits, by: { Self.rowHeight($0) == Self.rowHeight($1) }) {
+            resultRows.rebuild(heights: next.hits.map { Self.rowHeight($0) })
+        }
         frame = next
+        if returnFocus != nil && !next.allows(focus) { setFocus("glow") }
     }
 
     static func rowID(_ hit: Hit) -> String { "hit-" + hit.id.uuidString }
@@ -233,11 +269,19 @@ final class SearchPage: ZeroKitPageController {
     func handleAction(id: String, pointPt: CGPoint, modifiers: KeyModifiers, clickCount: Int) {
         if returnFocus != nil {
             if id == "dismiss" || id == "done" { toggleDisplay() }
-            else if Self.controls.contains(id) { setFocus(id); changeDisplay(1) }
+            else if Self.controls.contains(id), frame.allows(id) { setFocus(id); changeDisplay(1) }
             return
         }
         if filterAction(id) { return }
         switch id {
+        case "clear-query": setFocus("query"); field.clearText()
+        case "clear-find": setFocus("find"); local.clearText()
+        case "following":
+            guard let inspector, let location = inspector.following else { return }
+            inspector.selectFollowing()
+            visit(location)
+        case "origin", "earlier", "later":
+            moveReader(id)
         case "display": toggleDisplay()
         case "open": choose()
         case "reload": reload()
@@ -268,6 +312,9 @@ final class SearchPage: ZeroKitPageController {
             guard kind == .project, filters.input.textFieldRectPt?.contains(pointPt) == true else { return false }
             filters.input.handleMouseDown(at: pointPt, clickCount: clickCount, extendSelection: modifiers.contains(.shift))
             return true
+        }
+        if let id = canvas?.lastScene?.hitTest(pointPt: pointPt)?.id, id == "clear-query" || id == "clear-find" {
+            return false
         }
         if inspector != nil, local.textFieldRectPt?.contains(pointPt) == true {
             setFocus("find")
@@ -335,6 +382,10 @@ final class SearchPage: ZeroKitPageController {
                 if code == kVK_ANSI_K { return true }
             }
             switch code {
+            case kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3:
+                guard model.inventory != nil else { return false }
+                let mode: Request.Mode = code == kVK_ANSI_1 ? .exact : code == kVK_ANSI_2 ? .semantic : .hybrid
+                model.request.mode = mode
             case kVK_ANSI_K:
                 guard model.inventory != nil else { return false }
                 setFocus(filterIDs.contains(focus) ? "query" : "project")
@@ -354,6 +405,10 @@ final class SearchPage: ZeroKitPageController {
             let handled = menuKey(event)
             if frame.effects.beam, filters.picker.cursor != old { beamStart = CACurrentMediaTime() }
             return handled
+        }
+        if focus == "reader", code == kVK_ANSI_N, book.visitedMessage != nil || frame.plan?.matches.isEmpty == false {
+            moveReader(event.modifiers.contains(.shift) ? "earlier" : "later")
+            return true
         }
         if filterIDs.contains(focus) {
             switch code {
@@ -457,7 +512,11 @@ extension SearchPage {
     func toggleDisplay() {
         if let saved = returnFocus {
             returnFocus = nil
-            let missing = saved.hasPrefix("hit-") && !frame.hits.contains { Self.rowID($0) == saved }
+            let missing = saved == "clear-query" && frame.query.isEmpty
+                || saved == "clear-find" && local.text.isEmpty
+                || saved == "following" && inspector?.following == nil
+                || ["origin", "earlier", "later"].contains(saved) && book.visitedMessage == nil && frame.plan?.matches.isEmpty != false
+                || saved.hasPrefix("hit-") && !frame.hits.contains { Self.rowID($0) == saved }
                 || ["reader", "source", "inspect"].contains(saved) && frame.message == nil
                 || inspector == nil && (["find", "previous", "next", "close-inspector", "quote"].contains(saved) || saved.hasPrefix("inspect-"))
             setFocus(missing ? "query" : saved)
@@ -469,6 +528,7 @@ extension SearchPage {
     }
 
     func changeDisplay(_ delta: Int) {
+        guard frame.allows(focus) else { return }
         let values = frame.effects
         switch focus {
         case "glow", "lines":
@@ -490,7 +550,7 @@ extension SearchPage {
         case kVK_Escape: toggleDisplay()
         case kVK_Tab, kVK_DownArrow, kVK_UpArrow:
             let back = code == kVK_UpArrow || code == kVK_Tab && event.modifiers.contains(.shift)
-            let ids = Self.controls
+            let ids = Self.controls.filter(frame.allows)
             let i = ids.firstIndex(of: focus) ?? 0
             setFocus(ids[(i + (back ? -1 : 1) + ids.count) % ids.count])
         case kVK_LeftArrow, kVK_RightArrow:
