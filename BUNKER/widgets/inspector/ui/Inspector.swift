@@ -6,6 +6,7 @@ struct Inspector<Focus: Hashable>: View {
     @Bindable var state: ConversationInspector
     let focus: FocusState<Focus?>.Binding
     let pane: Focus
+    let paneFocused: Bool
     let close: () -> Void
     let visit: (Transcript.Location) -> Void
 
@@ -182,7 +183,7 @@ struct Inspector<Focus: Hashable>: View {
             .padding(.vertical, 10)
             .padding(.horizontal, 13).padding(.trailing, 5)
             .background(Panel.mint.opacity(active ? 0.145 : 0))
-            .overlay(alignment: .leading) { SelectionStripe(active: active) }
+            .overlay(alignment: .leading) { SelectionStripe(active: active, focused: paneFocused).padding(.leading, 2) }
             .overlay(alignment: .bottom) { Panel.rule.opacity(0.6).frame(height: 1) }
             .contentShape(Rectangle())
         }

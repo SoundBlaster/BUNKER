@@ -4,6 +4,7 @@ import SwiftUI
 struct Results: View {
     let hits: [Hit]
     let selected: UUID?
+    let paneFocused: Bool
     let term: String
     let select: (Hit) -> Void
     @Binding var visibleRows: Int
@@ -74,7 +75,8 @@ struct Results: View {
             .background(Panel.mint.opacity(active ? 0.145 : hovered == hit.id ? 0.072 : 0))
             .overlay(alignment: .bottom) { Panel.rule.opacity(0.6).frame(height: 1) }
             .overlay(alignment: .leading) {
-                SelectionStripe(active: active).terminalGlow(color: Panel.mint.opacity(0.6), radius: 3)
+                SelectionStripe(active: active, focused: paneFocused).padding(.leading, 2)
+                    .terminalGlow(color: Panel.mint.opacity(0.6), radius: 3)
             }
             .contentShape(Rectangle())
         }
