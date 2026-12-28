@@ -1,5 +1,5 @@
 {
-  "originHash" : "7661a5263e75410e44919f3c7dc1023c511aaa9d4ce36d472f4228a3c33ce988",
+  "originHash" : "6356e12b29d34cd6bd713f70f02769975d981aac9fa28624785fd4b587ad6ed9",
   "pins" : [
     {
       "identity" : "swift-asn1",
@@ -87,7 +87,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/OskarGroth/ZeroKit.git",
       "state" : {
-        "revision" : "0e538781e8ed2a2f09bf313a86cdb1373fa6563b"
+        "revision" : "dadcfa817cd9a178bb9eadd5e858d3722038f820"
       }
     }
   ],
