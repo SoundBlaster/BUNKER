@@ -61,7 +61,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     let firstID = SearchPage.rowID(try #require(model.selected))
     func checkCycle(_ tail: [String]) {
         let order = ["query", "submit", "exact", "semantic", "hybrid", "project", "role", "period",
-                     "inspect", firstID, "reader"] + tail + ["open", "reload"]
+                     "inspect", firstID, "reader"] + tail + ["display", "open", "reload"]
         page.setFocus("query")
         for id in order.dropFirst() + ["query"] {
             key(kVK_Tab)
@@ -73,6 +73,22 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
         }
     }
     checkCycle([])
+    var changes = [String: Double]()
+    page.saveEffect = { changes[$0] = $1 as? Double }
+    key(kVK_ANSI_Slash, .command)
+    _ = try render()
+    #expect(page.focus == "glow")
+    key(kVK_LeftArrow)
+    #expect(changes["display.glow"] == 0.9)
+    key(kVK_Tab, .shift)
+    #expect(page.focus == "done")
+    key(kVK_Escape)
+    #expect(page.focus == "query")
+    page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beam: false)), canvas: canvas)
+    page.setFocus("submit")
+    #expect(page.beamStart == nil && page.finish.lines == 0 && page.finish.glow == 0)
+    page.setFocus("query")
+    _ = try render()
     key(kVK_ANSI_I, .command)
     _ = try render()
     checkCycle(["find", "inspect-0", "quote"])
@@ -251,6 +267,15 @@ func metalSearchOpensDemoMatch() async throws {
         let png = try #require(bitmap.representation(using: .png, properties: [:]))
         try png.write(to: URL(filePath: output))
     }
+    page.toggleDisplay()
+    let panel = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
+    #expect(panel.scene.hitRegions.contains { $0.id == "glow" && $0.isFocused })
+    if let output = env["BUNKER_DEMO_PNG"] {
+        let bitmap = NSBitmapImageRep(cgImage: panel.image)
+        let png = try #require(bitmap.representation(using: .png, properties: [:]))
+        try png.write(to: URL(filePath: output + ".display.png"))
+    }
+    page.toggleDisplay()
     page.handleAction(id: "project", pointPt: .zero, modifiers: [], clickCount: 1)
     let projectMenu = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
     canvas.installSceneForTesting(projectMenu.scene)

@@ -12,8 +12,10 @@ struct MetalSearch: View {
     let choose: () -> Void
     let reload: () -> Void
 
+    @Environment(\.displayEffects) private var effects
+
     var body: some View {
-        let state = SearchFrame(model)
+        let state = SearchFrame(model, effects: effects)
         SiloInteractiveSurface(makePage: { SearchPage(model: model) }) { page, canvas in
             page.choose = choose
             page.reload = reload
@@ -40,7 +42,11 @@ struct SearchFrame {
     let total: Int
     let readingID: UUID
 
-    @MainActor init(_ model: ArchiveModel) {
+    let effects: DisplayEffects
+    var waiting: Bool { error == nil && (pending || selected != nil && transcript == nil) }
+
+    @MainActor init(_ model: ArchiveModel, effects: DisplayEffects = .init()) {
+        self.effects = effects
         request = model.request
         dropdowns = [FilterMenuKind.project, .role, .period].map { kind in
             let state = kind.selection(in: model)
@@ -76,6 +82,14 @@ final class SearchPage: ZeroKitPageController {
     let field = ZeroKitTextFieldController(regionID: "query", placeholder: "ПОИСК ПО АРХИВУ",
                                           fontSizePt: 17, fontRole: .monoMedium, maxLength: 256)
     let filters = MetalFilters()
+    let finish = SiloInteractiveEffects()
+    var beamStart: CFTimeInterval?
+    var tracePanel = false
+    var activityStart: CFTimeInterval?
+    private var delay: Task<Void, Never>?
+    var returnFocus: String?
+    var saveEffect: (String, Any) -> Void = { UserDefaults.standard.set($1, forKey: $0) }
+    static let controls = ["glow", "lines", "beam", "done"]
     var textInputDelegate: ZeroKitTextInputDelegate? {
         if filters.input.isEditing { return filters.input }
         return local.isEditing ? local : field.isEditing ? field : nil
@@ -126,6 +140,22 @@ final class SearchPage: ZeroKitPageController {
 
     func update(_ next: SearchFrame, canvas: ZeroKitCanvasView) {
         let initial = self.canvas == nil
+        if self.canvas !== canvas { finish.install(on: canvas) }
+        finish.glow = next.effects.glow
+        finish.lines = next.effects.lines
+        if !next.effects.beam { beamStart = nil }
+        if initial || next.waiting != frame.waiting || next.request != frame.request || next.readingID != frame.readingID {
+            delay?.cancel()
+            activityStart = nil
+            if next.waiting {
+                delay = Task { @MainActor [weak self] in
+                    await ActivityBeam.afterOneOrbit {
+                        self?.activityStart = CACurrentMediaTime()
+                        self?.canvas?.requestRender()
+                    }
+                }
+            }
+        }
         self.canvas = canvas
         field.canvasView = canvas
         if !field.hasMarkedText(), field.text != next.query { field.syncExternalText(next.query) }
@@ -174,6 +204,11 @@ final class SearchPage: ZeroKitPageController {
     static func rowID(_ hit: Hit) -> String { "hit-" + hit.id.uuidString }
 
     func setFocus(_ id: String) {
+        if returnFocus != nil && !Self.controls.contains(id) { return }
+        if focus != id && frame.effects.beam {
+            tracePanel = !["hit-", "inspect-"].contains { focus.hasPrefix($0) && id.hasPrefix($0) }
+            beamStart = CACurrentMediaTime()
+        }
         focus = id
         if id == "project-search" { filters.input.beginEditing() } else { filters.input.endEditing() }
         if id == "query" { field.beginEditing() } else { field.endEditing() }
@@ -193,8 +228,14 @@ final class SearchPage: ZeroKitPageController {
     }
 
     func handleAction(id: String, pointPt: CGPoint, modifiers: KeyModifiers, clickCount: Int) {
+        if returnFocus != nil {
+            if id == "dismiss" || id == "done" { toggleDisplay() }
+            else if Self.controls.contains(id) { setFocus(id); changeDisplay(1) }
+            return
+        }
         if filterAction(id) { return }
         switch id {
+        case "display": toggleDisplay()
         case "open": choose()
         case "reload": reload()
         case "submit": submit()
@@ -213,6 +254,7 @@ final class SearchPage: ZeroKitPageController {
     }
 
     func handlePointerDown(pointPt: CGPoint, clickCount: Int, modifiers: KeyModifiers) -> Bool {
+        if returnFocus != nil { return false }
         if let kind = filters.kind {
             guard kind == .project, filters.input.textFieldRectPt?.contains(pointPt) == true else { return false }
             filters.input.handleMouseDown(at: pointPt, clickCount: clickCount, extendSelection: modifiers.contains(.shift))
@@ -271,6 +313,12 @@ final class SearchPage: ZeroKitPageController {
     func handleKeyDown(_ event: KeyEvent) -> Bool {
         let code = Int(event.keyCode)
         if field.hasMarkedText() || local.hasMarkedText() || filters.input.hasMarkedText() { return false }
+        if event.modifiers.contains(.command), code == kVK_ANSI_Slash {
+            if filters.kind != nil { closeFilter() }
+            if !event.isRepeat { toggleDisplay() }
+            return true
+        }
+        if returnFocus != nil { return displayKey(event) }
         if event.modifiers.contains(.command) {
             if filters.kind != nil {
                 guard [kVK_ANSI_K, kVK_ANSI_F, kVK_ANSI_I, kVK_ANSI_R, kVK_ANSI_O].contains(code) else { return false }
@@ -292,7 +340,12 @@ final class SearchPage: ZeroKitPageController {
             }
             return true
         }
-        if filters.kind != nil { return menuKey(event) }
+        if filters.kind != nil {
+            let old = filters.picker.cursor
+            let handled = menuKey(event)
+            if frame.effects.beam, filters.picker.cursor != old { beamStart = CACurrentMediaTime() }
+            return handled
+        }
         if filterIDs.contains(focus) {
             switch code {
             case kVK_RightArrow, kVK_LeftArrow: moveFilter(code == kVK_RightArrow ? 1 : -1); return true
@@ -357,6 +410,7 @@ final class SearchPage: ZeroKitPageController {
 
     func handleVerticalScroll(deltaY: Float, phase: NSEvent.Phase, momentumPhase: NSEvent.Phase,
                               isPrecise: Bool, viewportPt: CGSize) {
+        if returnFocus != nil { return }
         if filters.kind != nil {
             filters.scroll.applyScrollInput(delta: deltaY, phase: phase, momentumPhase: momentumPhase, allowBounce: false)
             return
@@ -385,6 +439,56 @@ final class SearchPage: ZeroKitPageController {
         let filterMoving = filters.scroll.step(dt: dt)
         let inspectorMoving = inspection.step(dt: dt)
         let listMoving = results.step(dt: dt)
-        return reader.step(dt: dt) || listMoving || inspectorMoving || filterMoving
+        let animating = frame.effects.beam && (activityStart != nil || beamStart != nil)
+        return reader.step(dt: dt) || listMoving || inspectorMoving || filterMoving || animating
+    }
+}
+
+extension SearchPage {
+    func toggleDisplay() {
+        if let saved = returnFocus {
+            returnFocus = nil
+            let missing = saved.hasPrefix("hit-") && !frame.hits.contains { Self.rowID($0) == saved }
+                || saved == "reader" && frame.message == nil
+                || inspector == nil && (saved == "find" || saved.hasPrefix("inspect-") || saved == "quote")
+            setFocus(missing ? "query" : saved)
+        } else {
+            submitted = nil
+            returnFocus = focus
+            setFocus("glow")
+        }
+    }
+
+    func changeDisplay(_ delta: Int) {
+        let values = frame.effects
+        switch focus {
+        case "glow", "lines":
+            let current = focus == "glow" ? values.glow : values.lines
+            let step = Int((current * 10).rounded()) + delta
+            saveEffect("display." + focus, Double((step + 11) % 11) / 10)
+        case "beam":
+            saveEffect("display.beam", !values.beam)
+            if !values.beam { beamStart = CACurrentMediaTime() }
+        case "done": toggleDisplay()
+        default: break
+        }
+    }
+
+    func displayKey(_ event: KeyEvent) -> Bool {
+        if event.modifiers.contains(.command) { return false }
+        let code = Int(event.keyCode)
+        switch code {
+        case kVK_Escape: toggleDisplay()
+        case kVK_Tab, kVK_DownArrow, kVK_UpArrow:
+            let back = code == kVK_UpArrow || code == kVK_Tab && event.modifiers.contains(.shift)
+            let ids = Self.controls
+            let i = ids.firstIndex(of: focus) ?? 0
+            setFocus(ids[(i + (back ? -1 : 1) + ids.count) % ids.count])
+        case kVK_LeftArrow, kVK_RightArrow:
+            if focus != "done" { changeDisplay(code == kVK_LeftArrow ? -1 : 1) }
+        case kVK_Return, kVK_ANSI_KeypadEnter, kVK_Space: changeDisplay(1)
+        default: break
+        }
+        return true
     }
 }

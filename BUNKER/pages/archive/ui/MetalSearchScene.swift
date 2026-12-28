@@ -47,6 +47,8 @@ struct ReaderMatches {
 extension SearchPage {
     func buildScene(ctx: RenderContext, viewportPt: CGSize, scale: Float, isLightMode: Bool,
                     hoveredID: String?, focusedID: String?, pointerPt: CGPoint?) {
+        finish.opaqueMenu = .zero
+        if let start = beamStart, CACurrentMediaTime() - start >= 0.4 { beamStart = nil }
         ctx.skipDefaultBackdrop = true
         ctx.clearColor = base
         let w = viewportPt.width, h = viewportPt.height
@@ -62,6 +64,7 @@ extension SearchPage {
             let active = focus == id || hoveredID == id
             ctx.addRect(rect, fill: primary ? mint : active ? wash : base,
                         border: focus == id ? gold : mint, borderWidthPt: focus == id ? 2 : 1)
+            if focus == id { trace(ctx, rect) }
             let size: CGFloat = primary ? 16 : 13
             let width = ctx.atlas.measureWidth(text: title, role: .monoMedium, sizePt: size)
             label(title, rect.midX - width / 2, rect.midY - size * 0.61, size, primary ? base : mint)
@@ -75,7 +78,8 @@ extension SearchPage {
         }
         label("BUNKER", left + 34, 11, 21, light)
         label("/  АРХИВ ДИАЛОГОВ", left + 135, 15, 14, mint)
-        if let count = frame.count { label("ДИАЛОГИ  \(count)", right - 348, 16, 13, dim) }
+        if w >= 890, let count = frame.count { label("ДИАЛОГИ  \(count)", right - 348, 16, 13, dim) }
+        action("display", "ЭКРАН ⌘/", CGRect(x: right - (w >= 890 ? 454 : 295), y: 9, width: 93, height: 29))
         action("open", "ОТКРЫТЬ", CGRect(x: right - 197, y: 9, width: 93, height: 29))
         action("reload", "ОБНОВИТЬ", CGRect(x: right - 96, y: 9, width: 96, height: 29))
         for y in [CGFloat(48), h - 13] {
@@ -83,6 +87,7 @@ extension SearchPage {
         }
         let query = CGRect(x: 15, y: 66, width: w - 176, height: 46)
         ctx.addRect(query, fill: Ink(0.03, 0.09, 0.11, 1), border: field.isEditing ? gold : rule, borderWidthPt: 1)
+        if field.isEditing { trace(ctx, query) }
         label(">", 29, 78, 18, mint)
         field.drawTextContents(into: ctx, fieldRect: query, textRect: query.insetBy(dx: 35, dy: 8),
                                textColor: light, placeholderColor: dim, selectionColor: rule, caretColor: mint,
@@ -99,6 +104,7 @@ extension SearchPage {
             let header = CGRect(x: box.minX, y: 168, width: box.width, height: 33)
             ctx.addRect(header, fill: wash)
             ctx.addRect(box.union(header), fill: .zero, border: active ? gold : rule, borderWidthPt: 1)
+            if active && tracePanel { trace(ctx, box.union(header)) }
             label(title, box.minX + 12, 176, 14, mint)
             let length = ctx.atlas.measureWidth(text: count, role: .monoMedium, sizePt: 13)
             label(count, box.maxX - length - 14, 177, 13, light)
@@ -131,6 +137,7 @@ extension SearchPage {
             }
             if selected || focus == id {
                 ctx.addRect(CGRect(x: row.minX + 1, y: y, width: 3, height: row.height), fill: focus == id ? gold : mint, clipPt: clip)
+                if focus == id { trace(ctx, CGRect(x: row.minX + 1, y: y, width: 3, height: row.height), stripe: clip) }
             }
             ctx.addRect(CGRect(x: row.minX, y: row.maxY - 1, width: row.width, height: 1), fill: rule, clipPt: clip)
             label(String(format: "%02d", i + 1), 27, y + 13, 13, mint, clip: clip)
@@ -189,8 +196,16 @@ extension SearchPage {
         } else {
             let status = frame.error ?? (frame.pending ? "ИДЁТ ПОИСК…" : frame.count == nil ? "ОТКРОЙТЕ АРХИВ  ⌘O" :
                 frame.selected == nil ? "СОВПАДЕНИЙ НЕТ" : "ЧТЕНИЕ…")
-            ctx.drawWrappedText(status, xPt: Float(x), yPt: 222, maxWidthPt: Float(width), role: .mono,
+            if !frame.waiting || activityStart != nil {
+                let inset: CGFloat = frame.waiting ? 30 : 0
+                if frame.waiting {
+                    let orbit = CGRect(x: x, y: 222, width: 16, height: 16)
+                    ctx.addRect(orbit, fill: .zero, border: mint, borderWidthPt: 1)
+                    trace(ctx, orbit, looping: true)
+                }
+                ctx.drawWrappedText(status, xPt: Float(x + inset), yPt: 222, maxWidthPt: Float(width - inset), role: .mono,
                                 sizePt: 15, maxLines: 5, color: frame.error == nil ? dim : gold)
+            }
             ctx.registerHit(HitRegion(id: "status", rectPt: textRect, role: .staticText, label: status))
         }
         if let inspector {
@@ -201,6 +216,7 @@ extension SearchPage {
                     "\(inspector.cursor + 1) / \(inspector.count)", local.isEditing || focus.hasPrefix("inspect-"))
             let input = CGRect(x: box.minX + 10, y: box.minY + 10, width: box.width - 20, height: 36)
             ctx.addRect(input, fill: base, border: local.isEditing ? gold : rule, borderWidthPt: 1)
+            if local.isEditing { trace(ctx, input) }
             local.drawTextContents(into: ctx, fieldRect: input, textRect: input.insetBy(dx: 9, dy: 6),
                                    textColor: light, placeholderColor: dim, selectionColor: rule, caretColor: mint,
                                    caretVisible: canvas?.isCaretBlinkVisible ?? true)
@@ -230,6 +246,7 @@ extension SearchPage {
                 if selected || focus == id {
                     ctx.addRect(row, fill: wash, clipPt: zone)
                     ctx.addRect(CGRect(x: row.minX, y: y, width: 3, height: 66), fill: focus == id ? gold : mint, clipPt: zone)
+                    if focus == id { trace(ctx, CGRect(x: row.minX, y: y, width: 3, height: 66), stripe: zone) }
                 }
                 let start = loc.range?.lowerBound ?? msg.content.startIndex
                 let preview = String(msg.content[start...].prefix(90)).replacingOccurrences(of: "\n", with: " ")
@@ -255,7 +272,10 @@ extension SearchPage {
         }
         label("■  METAL  /  ⌘K ФИЛЬТРЫ", 15, h - 43, 13, mint)
         label("⌘F ПОИСК   ⇧⌘F В БЕСЕДЕ   ↑↓ ВЫБОР   ↵ ЧИТАТЬ   ESC НАЗАД", right - 465, h - 43, 13, dim)
-        if let anchor {
+        if returnFocus != nil {
+            ctx.activeModalMinZOrder = 10
+            ctx.withLayer(.menuOverlay) { displayPanel(ctx, viewportPt) }
+        } else if let anchor {
             ctx.activeModalMinZOrder = 10
             ctx.withLayer(.menuOverlay) {
                 drawFilterMenu(ctx, anchor: anchor, viewport: viewportPt, hover: hoveredID)
@@ -278,6 +298,7 @@ extension SearchPage {
             let color = !active ? rule : solid ? base : selected ? gold : light
             ctx.addRect(rect, fill: solid ? mint : hover == id || focused ? wash : base,
                         border: focused ? gold : selected ? mint : rule, borderWidthPt: focused ? 2 : 1)
+            if focused { trace(ctx, rect) }
             let size: CGFloat = 13
             let textWidth = ctx.atlas.measureWidth(text: title, role: .monoMedium, sizePt: size)
             let left = dropdown ? x + 10 : max(x + 3, rect.midX - textWidth / 2)
@@ -322,6 +343,7 @@ extension SearchPage {
         let height = stride * CGFloat(min(capacity, max(1, filters.picker.matches.count)))
         let box = CGRect(x: x, y: top, width: width, height: header + height + 4)
         let clip = CGRect(x: x + 4, y: top + header, width: width - 8, height: height)
+        finish.opaqueMenu = box
         filters.configure(height: height)
         ctx.registerHit(HitRegion(id: "dismiss", rectPt: CGRect(origin: .zero, size: viewport),
                                   zOrder: 10, label: "Закрыть меню"))
@@ -351,7 +373,10 @@ extension SearchPage {
             guard !hit.isEmpty else { continue }
             let cursor = i == picker.cursor
             if cursor || hover == id { ctx.addRect(rect, fill: wash, clipPt: clip) }
-            if cursor { ctx.addRect(CGRect(x: rect.minX, y: y, width: 3, height: stride), fill: mint, clipPt: clip) }
+            if cursor {
+                ctx.addRect(CGRect(x: rect.minX, y: y, width: 3, height: stride), fill: mint, clipPt: clip)
+                trace(ctx, CGRect(x: rect.minX, y: y, width: 3, height: stride), stripe: clip)
+            }
             let check = index == picker.selected ? "◆ " : "  "
             ctx.drawText(check + picker.options[index].uppercased(), xPt: Float(x + 13), yPt: Float(y + 7),
                          role: .monoMedium, sizePt: 14, color: cursor ? mint : light, maxWidthPt: width - 28, clipPt: clip)
@@ -364,5 +389,76 @@ extension SearchPage {
             let y = clip.minY + (height - thumb) * CGFloat(filters.scroll.offset / filters.scroll.maxOffset)
             ctx.addRect(CGRect(x: clip.maxX - 3, y: y, width: 3, height: thumb), fill: mint)
         }
+    }
+}
+
+extension SearchPage {
+    /// Draw a continuous moving head and a fading tail along the perimeter in points.
+    private func trace(_ ctx: RenderContext, _ box: CGRect, stripe: CGRect? = nil, looping: Bool = false) {
+        guard frame.effects.beam, let start = looping ? activityStart : beamStart else { return }
+        let elapsed = CACurrentMediaTime() - start
+        let duration = looping ? ActivityBeam.period : stripe == nil ? 0.4 : 0.19
+        guard looping || elapsed < duration else { return }
+        let w = box.width, h = box.height
+        let length = stripe == nil ? 2 * (w + h) : h
+        let tail = min(120, length * 0.32)
+        let phase = CGFloat((elapsed / duration).truncatingRemainder(dividingBy: 1))
+        let head = phase * (looping ? length : length + tail)
+        func segment(_ a: CGFloat, _ b: CGFloat, _ color: Ink) {
+            let x = box.minX, y = box.minY
+            if stripe != nil {
+                ctx.addRect(CGRect(x: x, y: y + a, width: w, height: b - a), fill: color, clipPt: stripe)
+                return
+            }
+            if a < w { ctx.addRect(CGRect(x: x + a, y: y, width: min(b, w) - a, height: 2), fill: color) }
+            if b > w && a < w + h {
+                let t = max(0, a - w)
+                ctx.addRect(CGRect(x: x + w - 2, y: y + t, width: 2, height: min(h, b - w) - t), fill: color)
+            }
+            if b > w + h && a < 2 * w + h {
+                let t = min(w, b - w - h)
+                ctx.addRect(CGRect(x: x + w - t, y: y + h - 2, width: t - max(0, a - w - h), height: 2), fill: color)
+            }
+            if b > 2 * w + h {
+                ctx.addRect(CGRect(x: x, y: y + length - b, width: 2, height: b - max(a, 2 * w + h)), fill: color)
+            }
+        }
+        for i in 0..<12 {
+            let end = head - tail * CGFloat(i) / 12
+            let a = end - tail / 12
+            let color = Ink(0.9, 1, 1, 1 - Float(i) / 12)
+            if looping && a < 0 { segment(length + a, length + min(end, 0), color) }
+            if end > 0 && a < length { segment(max(a, 0), min(end, length), color) }
+        }
+    }
+
+    private func displayPanel(_ ctx: RenderContext, _ viewport: CGSize) {
+        let box = CGRect(x: (viewport.width - 560) / 2, y: (viewport.height - 310) / 2, width: 560, height: 310)
+        finish.opaqueMenu = box
+        ctx.registerHit(HitRegion(id: "dismiss", rectPt: CGRect(origin: .zero, size: viewport),
+                                  zOrder: 10, label: "Закрыть настройки"))
+        ctx.addRect(box, fill: base, border: mint, borderWidthPt: 2)
+        func text(_ value: String, _ y: CGFloat, _ ink: Ink) {
+            ctx.drawText(value, xPt: Float(box.minX + 28), yPt: Float(box.minY + y),
+                         role: .monoMedium, sizePt: 14, color: ink)
+        }
+        text("BUNKER  /  ЭКРАН И КЛАВИШИ                         ⌘/", 17, mint)
+        let values = frame.effects
+        let titles = ["СВЕЧЕНИЕ       ‹  \(Int((values.glow * 100).rounded()))%  ›",
+                      "ПОЛОСЫ         ‹  \(Int((values.lines * 100).rounded()))%  ›",
+                      "ЛУЧ            " + (values.beam ? "ВКЛ" : "ВЫКЛ"), "ЗАКРЫТЬ   ESC"]
+        for (i, id) in Self.controls.enumerated() {
+            let y: CGFloat = i == 3 ? 255 : 48 + CGFloat(i) * 42
+            let rect = CGRect(x: box.minX + 16, y: box.minY + y, width: 528, height: 34)
+            let active = focus == id
+            ctx.addRect(rect, fill: active ? wash : base, border: active ? gold : rule, borderWidthPt: 1)
+            if active { trace(ctx, rect) }
+            text(titles[i], y + 8, active ? gold : light)
+            ctx.registerHit(HitRegion(id: id, rectPt: rect, zOrder: 11, role: .button, label: titles[i],
+                                      isFocused: active, suppressDefaultFocusRing: true))
+        }
+        text("↑↓ ВЫБОР    ←→ ИЗМЕНИТЬ    ПРОБЕЛ / КЛИК СЛЕДУЮЩЕЕ", 181, light)
+        text("⌘O АРХИВ    ⌘R ОБНОВИТЬ    ⌘F ПОИСК    ⌘K ФИЛЬТРЫ", 207, dim)
+        text("⌘I ИНСПЕКТОР    ⇧⌘F В БЕСЕДЕ    ⇧⌘C ЦИТАТА", 229, dim)
     }
 }
