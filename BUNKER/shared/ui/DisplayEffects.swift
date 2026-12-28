@@ -44,7 +44,7 @@ extension View {
     }
 
     func beamHighlight(_ active: Bool, color: Color = Panel.mint, stripe: Bool = false,
-                       duration: Double = 0.30) -> some View {
+                       duration: Double = 0.48) -> some View {
         overlay {
             if active {
                 BeamHighlight(color: color, stripe: stripe, duration: duration)
@@ -55,56 +55,57 @@ extension View {
 }
 
 /// Only the highlight moves. Its underlying control is usable from the first frame.
-private struct BeamHighlight: View {
+struct BeamHighlight: View {
     @Environment(\.displayEffects) var effects
-    @State private var progress = 0.0
+    @State private var start: Date?
     let color: Color
     let stripe: Bool
     let duration: Double
 
     var body: some View {
         Group {
-            if effects.beam {
-                Trace(progress: progress, color: color, stripe: stripe, glow: effects.glow)
+            if let start, effects.beam {
+                TimelineView(.animation) { frame in
+                    Trace(progress: frame.date.timeIntervalSince(start) / duration,
+                          color: color, stripe: stripe, glow: effects.glow)
+                }
             }
         }
-        .onAppear {
-            guard progress == 0 else { return }
-            guard effects.beam else { progress = 1; return }
-            withAnimation(.linear(duration: duration)) { progress = 1 }
+        // A newly inserted overlay can skip both endpoints of an implicit animation.
+        // Drive only the moving trace and remove its clock when the pass ends.
+        .task {
+            guard effects.beam else { return }
+            start = Date()
+            defer { start = nil }
+            try? await Task.sleep(for: .seconds(duration))
         }
     }
 
-    nonisolated struct Trace: View, Animatable {
-        var progress: Double
+    struct Trace: View {
+        let progress: Double
         let color: Color
         let stripe: Bool
         let glow: Double
-        var animatableData: Double {
-            get { progress }
-            set { progress = newValue }
-        }
-
         @MainActor var body: some View {
-            if progress > 0, progress < 1 {
+            if progress >= 0, progress < 1 {
                 Canvas { context, size in
                     var path = Path()
                     if stripe {
                         path.move(to: CGPoint(x: size.width / 2, y: 0))
                         path.addLine(to: CGPoint(x: size.width / 2, y: size.height))
                     } else {
-                        path.addRect(CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1))
+                        path.addRect(CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2))
                     }
-                    let end = progress * 1.2
+                    let end = 0.04 + progress * 1.16
                     let tail = path.trimmedPath(from: max(0, end - 0.2), to: min(1, end))
-                    let head = path.trimmedPath(from: max(0, end - 0.04), to: min(1, end))
+                    let head = path.trimmedPath(from: max(0, end - (stripe ? 0.14 : 0.045)), to: min(1, end))
                     if glow > 0 {
                         var halo = context
                         halo.addFilter(.blur(radius: 3))
                         halo.stroke(tail, with: .color(color.opacity(glow)), lineWidth: 7)
                     }
                     context.stroke(tail, with: .color(color), lineWidth: 2.5)
-                    context.stroke(head, with: .color(.white), lineWidth: 3)
+                    context.stroke(head, with: .color(.white), lineWidth: 4)
                 }
             }
         }
@@ -121,7 +122,7 @@ struct SelectionStripe: View {
     var body: some View {
         color.frame(width: width)
             .opacity(active ? 1 : 0)
-            .beamHighlight(active && sweep, color: color, stripe: true, duration: 0.22)
+            .beamHighlight(active && sweep, color: color, stripe: true, duration: 0.36)
             .onChange(of: active) { sweep = active }
             .allowsHitTesting(false)
             .accessibilityHidden(true)

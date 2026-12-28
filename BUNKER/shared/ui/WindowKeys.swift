@@ -46,7 +46,7 @@ extension View {
             if active {
                 Rectangle().strokeBorder(Panel.mint, lineWidth: 1.5)
                     .terminalGlow(color: Panel.mint.opacity(0.53), radius: 3)
-                    .beamHighlight(true, duration: 0.42)
+                    .beamHighlight(true, duration: 0.6)
                     .padding(inset)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
