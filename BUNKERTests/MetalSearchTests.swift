@@ -61,7 +61,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     let firstID = SearchPage.rowID(try #require(model.selected))
     func checkCycle(_ tail: [String]) {
         let order = ["query", "submit", "exact", "semantic", "hybrid", "project", "role", "period",
-                     "inspect", firstID, "reader"] + tail + ["display", "open", "reload"]
+                     "inspect"] + (tail.isEmpty ? [] : ["close-inspector"]) + [firstID, "source", "reader"] + tail + ["display", "open", "reload"]
         page.setFocus("query")
         for id in order.dropFirst() + ["query"] {
             key(kVK_Tab)
@@ -91,7 +91,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     _ = try render()
     key(kVK_ANSI_I, .command)
     _ = try render()
-    checkCycle(["find", "inspect-0", "quote"])
+    checkCycle(["find", "previous", "next", "inspect-0", "quote"])
     key(kVK_ANSI_I, .command)
     _ = try render()
     key(kVK_ANSI_K, .command)

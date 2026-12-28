@@ -8,7 +8,9 @@ private let light = Ink(0.76, 0.92, 0.96, 1)
 private let dim = Ink(0.5, 0.69, 0.72, 1)
 private let rule = Ink(0.11, 0.32, 0.30, 1)
 private let wash = Ink(0.045, 0.17, 0.16, 1)
-private let base = Ink(0.015, 0.055, 0.07, 1)
+private let base = Ink(0.012, 0.047, 0.063, 1)
+private let bodyInk = Ink(0.73, 0.86, 0.89, 1)
+private let blue = Ink(0.40, 0.81, 0.96, 1)
 private let gold = Ink(1, 0.84, 0.5, 1)
 
 // ZeroKit trims whitespace at soft breaks. Map visible spans back to the original
@@ -78,18 +80,37 @@ extension SearchPage {
         }
         label("BUNKER", left + 34, 11, 21, light)
         label("/  АРХИВ ДИАЛОГОВ", left + 135, 15, 14, mint)
-        if w >= 890, let count = frame.count { label("ДИАЛОГИ  \(count)", right - 348, 16, 13, dim) }
-        action("display", "ЭКРАН ⌘/", CGRect(x: right - (w >= 890 ? 454 : 295), y: 9, width: 93, height: 29))
-        action("open", "ОТКРЫТЬ", CGRect(x: right - 197, y: 9, width: 93, height: 29))
-        action("reload", "ОБНОВИТЬ", CGRect(x: right - 96, y: 9, width: 96, height: 29))
+        func tool(_ id: String, _ name: String, _ title: String, _ x: CGFloat, _ y: CGFloat,
+                  shortcut: String? = nil) {
+            let rect = CGRect(x: x, y: y, width: shortcut == nil ? 32 : 58, height: 28)
+            let tint = focus == id ? gold : mint
+            if focus == id || hoveredID == id {
+                ctx.addRect(rect, fill: wash, border: tint, borderWidthPt: 1)
+                if focus == id { trace(ctx, rect) }
+            }
+            _ = ctx.drawSymbol(name, centerXPt: Float(x + 16), centerYPt: Float(rect.midY),
+                               pointSize: 15, color: tint)
+            if let shortcut { label(shortcut, x + 31, y + 7, 12, tint) }
+            ctx.registerHit(HitRegion(id: id, rectPt: rect, role: .button, label: title,
+                                      isFocused: focus == id, suppressDefaultFocusRing: true))
+        }
+        if let count = frame.count, w >= 840 {
+            label("ДИАЛОГИ  \(Panel.count(count))", right - 390, 16, 12, dim, 141)
+            label("ПРОЕКТЫ  \(Panel.count(frame.projects))", right - 245, 16, 12, dim, 113)
+        }
+        ctx.addRect(CGRect(x: right - 123, y: 14, width: 1, height: 19), fill: rule)
+        tool("display", "gearshape", "Эффекты дисплея и клавиши ⌘/", right - 102, 9)
+        tool("open", "folder", "Выбрать архив", right - 67, 9)
+        tool("reload", "arrow.clockwise", "Обновить архив", right - 32, 9)
         for y in [CGFloat(48), h - 13] {
             ctx.addRect(CGRect(x: 15, y: y, width: w - 30, height: 3), fill: mint)
         }
         let query = CGRect(x: 15, y: 66, width: w - 176, height: 46)
-        ctx.addRect(query, fill: Ink(0.03, 0.09, 0.11, 1), border: field.isEditing ? gold : rule, borderWidthPt: 1)
+        ctx.addRect(query, fill: Ink(0.03, 0.09, 0.11, 1), border: field.isEditing ? blue : rule, borderWidthPt: 1)
         if field.isEditing { trace(ctx, query) }
-        label(">", 29, 78, 18, mint)
-        field.drawTextContents(into: ctx, fieldRect: query, textRect: query.insetBy(dx: 35, dy: 8),
+        _ = ctx.drawSymbol("magnifyingglass", centerXPt: 40, centerYPt: 89, pointSize: 18, color: blue)
+        label("⌘ F", query.maxX - 39, 81, 12, dim)
+        field.drawTextContents(into: ctx, fieldRect: query, textRect: query.insetBy(dx: 46, dy: 8),
                                textColor: light, placeholderColor: dim, selectionColor: rule, caretColor: mint,
                                caretVisible: canvas?.isCaretBlinkVisible ?? true)
         ctx.registerHit(HitRegion(id: "query", rectPt: query, role: .searchField, label: "Поиск по архиву",
@@ -100,21 +121,27 @@ extension SearchPage {
         let columns = ArchiveColumns(width: w - 30, inspecting: inspector != nil)
         listRect = CGRect(x: 15, y: 201, width: columns.results, height: h - 260)
         textRect = CGRect(x: listRect.maxX + ArchiveColumns.gap, y: 201, width: columns.reader, height: h - 260)
-        func panel(_ box: CGRect, _ title: String, _ count: String, _ active: Bool) {
+        func panel(_ box: CGRect, _ title: String, _ count: String, _ active: Bool, reserve: CGFloat = 0) {
             let header = CGRect(x: box.minX, y: 168, width: box.width, height: 33)
             ctx.addRect(header, fill: wash)
-            ctx.addRect(box.union(header), fill: .zero, border: active ? gold : rule, borderWidthPt: 1)
+            ctx.addRect(box.union(header), fill: .zero, border: active ? mint : rule, borderWidthPt: 1)
             if active && tracePanel { trace(ctx, box.union(header)) }
             label(title, box.minX + 12, 176, 14, mint)
             let length = ctx.atlas.measureWidth(text: count, role: .monoMedium, sizePt: 13)
-            label(count, box.maxX - length - 14, 177, 13, light)
+            let end = box.maxX - length - reserve - 14
+            let start = box.minX + 30 + ctx.atlas.measureWidth(text: title, role: .monoMedium, sizePt: 14)
+            if end > start + 24 {
+                label(String(repeating: "╱", count: Int((end - start) / 7)), start, 178, 10, rule, end - start - 10)
+            }
+            label(count, end, 177, 13, light)
         }
         panel(listRect, frame.term.isEmpty ? "НЕДАВНИЕ" : "РЕЗУЛЬТАТЫ", String(frame.hits.count), focus.hasPrefix("hit-"))
-        panel(textRect, "ПЕРЕПИСКА", "", focus == "reader")
+        panel(textRect, "ПЕРЕПИСКА", frame.message == nil ? "" : "\(frame.total) СООБЩ.", focus == "reader", reserve: 60)
         if frame.message != nil {
-            action("inspect", inspector == nil ? "ИНСПЕКТОР ⌘I" : "ЗАКРЫТЬ ⌘I",
-                   CGRect(x: textRect.maxX - 139, y: 171, width: 135, height: 27))
+            tool("inspect", "sidebar.right", inspector == nil ? "Показать инспектор" : "Скрыть инспектор",
+                 textRect.maxX - 60, 170, shortcut: "⌘I")
         }
+        if inspector != nil { tool("close-inspector", "xmark", "Закрыть инспектор", right - 34, 170) }
         // ZeroKit traverses hit regions in registration order. Emit the header
         // controls first, then the three panel bodies from left to right.
         results.updateExtents(content: Float(frame.hits.count) * Float(Self.rowHeight), viewport: Float(listRect.height))
@@ -143,7 +170,8 @@ extension SearchPage {
             label(String(format: "%02d", i + 1), 27, y + 13, 13, mint, clip: clip)
             label(hit.title, 60, y + 11, 16, light, row.width - 62, clip: clip)
             label(hit.project?.uppercased() ?? "БЕЗ ПРОЕКТА", 60, y + 36, 12, selected ? mint : dim,
-                  row.width - 62, clip: clip)
+                  row.width - 128, clip: clip)
+            label(Panel.date(hit.updated), row.maxX - 74, y + 36, 12, dim, clip: clip)
             ctx.registerHit(HitRegion(id: id, rectPt: row.intersection(clip), role: .button, label: hit.title,
                                       isSelected: selected, isFocused: focus == id, suppressDefaultFocusRing: true,
                                       focusGroupID: "results"))
@@ -151,16 +179,18 @@ extension SearchPage {
         let x = textRect.minX + 19, width = textRect.width - 38
         if let hit = frame.selected, let transcript = frame.transcript, let plan = frame.plan, !plan.blocks.isEmpty {
             let titleMatch = !frame.term.isEmpty && hit.title.localizedStandardContains(frame.term)
-            label(hit.title, x, 219, 18, titleMatch ? gold : light, width)
-            ctx.addRect(CGRect(x: x, y: 251, width: width, height: 1), fill: rule)
-            let body = CGRect(x: x, y: 257, width: width, height: max(1, textRect.height - 64))
+            label(hit.title, x, 212, 18, titleMatch ? gold : light, width - 118)
+            label([hit.project, Panel.date(hit.updated)].compactMap { $0 }.joined(separator: " / "),
+                  x, 239, 12, dim, width - 118)
+            action("source", "↗ В CHATGPT", CGRect(x: x + width - 109, y: 222, width: 109, height: 29))
+            ctx.addRect(CGRect(x: x, y: 267, width: width, height: 1), fill: rule)
+            let body = CGRect(x: x, y: 273, width: width, height: max(1, textRect.height - 80))
             book.body = body
             book.selection.beginFrame()
             let visible = book.prepare(plan: plan, transcript: transcript, width: width, height: Float(body.height),
                                        term: book.localTerm.isEmpty ? frame.term : book.localTerm,
                                        atlas: ctx.atlas, axis: &reader)
             let active = transcript.messages[book.message]
-            label("\(book.message + 1)/\(frame.total)", x + 92, 177, 12, dim, width - 224)
             for i in visible {
                 guard let row = book.rows[i] else { continue }
                 let block = plan.blocks[i]
@@ -168,7 +198,15 @@ extension SearchPage {
                 let y = body.minY + CGFloat(book.layout.topY(for: i) - reader.offset)
                 if block.first {
                     label(String(format: "%03d", block.index + 1) + "   " + Panel.role(message.role).uppercased(),
-                          x, y + 10, 13, message.role == "user" ? mint : dim, width, clip: body)
+                          x, y + 10, 13, message.role == "user" ? mint : blue, width, clip: body)
+                    if let time = message.createTime, width >= 251 {
+                        let stamp = Date(timeIntervalSince1970: time).formatted(.dateTime.day().month().year()
+                            .hour().minute().locale(Locale(identifier: "ru_RU"))).uppercased()
+                        let length = ctx.atlas.measureWidth(text: stamp, role: .monoMedium, sizePt: 12)
+                        label(stamp, body.maxX - length, y + 10, 12, dim, clip: body)
+                        ctx.addRect(CGRect(x: x + 108, y: y + 18, width: width - 122 - length, height: 1),
+                                    fill: rule, clipPt: body)
+                    }
                 }
                 let top = y + CGFloat(row.header)
                 let first = max(0, Int((body.minY - top) / 24))
@@ -180,13 +218,13 @@ extension SearchPage {
                         lineOrdinal: j, blockUTF16Start: row.starts[j], text: line.text, rectPt: rect,
                         role: .mono, sizePt: 16, trailingJoin: line.trailingJoin))
                     ctx.drawText(line.text, xPt: Float(x), yPt: Float(rect.minY), role: .mono, sizePt: 16,
-                                 color: row.highlights.contains(j) ? gold : light, clipPt: body)
+                                 color: row.highlights.contains(j) ? gold : bodyInk, clipPt: body)
                 }
             }
             for selection in book.selection.selectionRects(atlas: ctx.atlas) {
                 ctx.addRect(selection, fill: Ink(0.2, 0.8, 0.65, 0.28), clipPt: body)
             }
-            ctx.registerHit(HitRegion(id: "reader", rectPt: textRect, role: .button, label: hit.title,
+            ctx.registerHit(HitRegion(id: "reader", rectPt: body, role: .button, label: hit.title,
                                       value: active.content, isFocused: focus == "reader", suppressDefaultFocusRing: true))
         } else if frame.emptyConversation, let hit = frame.selected {
             let notice = "В ДИАЛОГЕ НЕТ СООБЩЕНИЙ"
@@ -212,18 +250,30 @@ extension SearchPage {
             inspectorRect = CGRect(x: textRect.maxX + ArchiveColumns.gap, y: 201,
                                    width: columns.inspector, height: textRect.height)
             let box = inspectorRect
-            panel(box, "ИНСПЕКТОР", inspector.searching ? "…" : inspector.count == 0 ? "0" :
-                    "\(inspector.cursor + 1) / \(inspector.count)", local.isEditing || focus.hasPrefix("inspect-"))
-            let input = CGRect(x: box.minX + 10, y: box.minY + 10, width: box.width - 20, height: 36)
+            panel(box, "ИНСПЕКТОР", "#" + inspector.hit.id.uuidString.suffix(8),
+                  local.isEditing || focus.hasPrefix("inspect-") || ["previous", "next", "quote"].contains(focus), reserve: 30)
+            label("ПРОЕКТ", box.minX + 12, 212, 11, dim)
+            label("ОБНОВЛЁН", box.maxX - 72, 212, 11, dim)
+            label(inspector.hit.project?.uppercased() ?? "БЕЗ ПРОЕКТА", box.minX + 12, 231, 13, blue, box.width - 105)
+            label(Panel.date(inspector.hit.updated), box.maxX - 75, 231, 13, light)
+            let input = CGRect(x: box.minX + 10, y: 258, width: box.width - 20, height: 36)
             ctx.addRect(input, fill: base, border: local.isEditing ? gold : rule, borderWidthPt: 1)
             if local.isEditing { trace(ctx, input) }
-            local.drawTextContents(into: ctx, fieldRect: input, textRect: input.insetBy(dx: 9, dy: 6),
+            _ = ctx.drawSymbol("magnifyingglass", centerXPt: Float(input.minX + 16), centerYPt: Float(input.midY),
+                               pointSize: 13, color: mint)
+            label("⇧⌘F", input.maxX - 30, 269, 11, dim)
+            local.drawTextContents(into: ctx, fieldRect: input, textRect: input.insetBy(dx: 32, dy: 6),
                                    textColor: light, placeholderColor: dim, selectionColor: rule, caretColor: mint,
                                    caretVisible: canvas?.isCaretBlinkVisible ?? true)
             ctx.registerHit(HitRegion(id: "find", rectPt: input, role: .searchField, label: "В этой беседе",
                                       value: local.text, isFocused: local.isEditing, suppressDefaultFocusRing: true))
-            let zone = CGRect(x: box.minX + 1, y: input.maxY + 10, width: box.width - 2, height: box.height - 108)
-            let stride: Float = 66
+            label(inspector.term.isEmpty ? "СООБЩЕНИЯ" : "СОВПАДЕНИЯ", input.minX, 304, 12, dim)
+            let position = inspector.searching ? "…" : inspector.count == 0 ? "0" : "\(inspector.cursor + 1) / \(inspector.count)"
+            label(position, input.maxX - 144, 304, 12, gold, 80)
+            tool("previous", "chevron.up", "Предыдущее", input.maxX - 64, 297)
+            tool("next", "chevron.down", "Следующее", input.maxX - 32, 297)
+            let zone = CGRect(x: box.minX + 1, y: 330, width: box.width - 2, height: max(1, box.height - 181))
+            let stride: Float = 96
             inspection.updateExtents(content: Float(inspector.count) * stride, viewport: Float(zone.height))
             if revealInspector && !inspector.searching {
                 let top = Float(inspector.cursor) * stride
@@ -234,25 +284,36 @@ extension SearchPage {
                 label(inspector.searching ? "ПОИСК…" : "СОВПАДЕНИЙ НЕТ", zone.minX + 12, zone.minY + 12, 14, dim)
             }
             let first = max(0, Int(inspection.offset / stride))
-            for i in first..<max(first, min(inspector.count, first + Int(zone.height / 66) + 2)) {
+            for i in first..<max(first, min(inspector.count, first + Int(Float(zone.height) / stride) + 2)) {
                 guard let loc = inspector.location(at: i) else { continue }
                 let msg = inspector.transcript.messages[loc.message]
                 let y = zone.minY + CGFloat(Float(i) * stride - inspection.offset)
-                let row = CGRect(x: zone.minX, y: y, width: zone.width, height: 66)
+                let row = CGRect(x: zone.minX, y: y, width: zone.width, height: CGFloat(stride))
                 let hit = row.intersection(zone)
                 guard !hit.isEmpty else { continue }
                 let id = "inspect-\(i)"
                 let selected = inspector.cursor == i
                 if selected || focus == id {
                     ctx.addRect(row, fill: wash, clipPt: zone)
-                    ctx.addRect(CGRect(x: row.minX, y: y, width: 3, height: 66), fill: focus == id ? gold : mint, clipPt: zone)
-                    if focus == id { trace(ctx, CGRect(x: row.minX, y: y, width: 3, height: 66), stripe: zone) }
+                    ctx.addRect(CGRect(x: row.minX, y: y, width: 3, height: CGFloat(stride)), fill: focus == id ? gold : mint, clipPt: zone)
+                    if focus == id { trace(ctx, CGRect(x: row.minX, y: y, width: 3, height: CGFloat(stride)), stripe: zone) }
                 }
                 let start = loc.range?.lowerBound ?? msg.content.startIndex
-                let preview = String(msg.content[start...].prefix(90)).replacingOccurrences(of: "\n", with: " ")
+                let preview = String(msg.content[start...].prefix(180)).replacingOccurrences(of: "\n", with: " ")
                 label(String(format: "%03d", loc.message + 1) + "  " + Panel.role(msg.role).uppercased(),
-                      row.minX + 13, y + 10, 13, mint, row.width - 26, clip: zone)
-                label(preview, row.minX + 13, y + 34, 14, light, row.width - 26, clip: zone)
+                      row.minX + 13, y + 10, 13, msg.role == "user" ? mint : blue, row.width - 128, clip: zone)
+                if let time = msg.createTime {
+                    let stamp = Date(timeIntervalSince1970: time).formatted(.dateTime.day().month(.twoDigits)
+                        .hour().minute().locale(Locale(identifier: "ru_RU")))
+                    label(stamp, row.maxX - 104, y + 10, 12, dim, 96, clip: zone)
+                }
+                let lines = ctx.atlas.wrapLines(text: preview, role: .mono, sizePt: 13, maxWidthPt: row.width - 31)
+                for (j, line) in lines.prefix(3).enumerated() {
+                    let text = j == 2 && lines.count > 3 ? String(line.text.dropLast()) + "…" : line.text
+                    ctx.drawText(text, xPt: Float(row.minX + 13), yPt: Float(y + 32) + Float(j * 18),
+                                 role: .mono, sizePt: 13, color: selected ? light : bodyInk, clipPt: zone)
+                }
+                ctx.addRect(CGRect(x: row.minX, y: row.maxY - 1, width: row.width, height: 1), fill: rule, clipPt: zone)
                 ctx.registerHit(HitRegion(id: id, rectPt: hit, role: .button, label: preview,
                                           isSelected: selected, isFocused: focus == id, focusGroupID: "matches"))
             }
@@ -262,7 +323,9 @@ extension SearchPage {
                 ctx.addRect(CGRect(x: zone.maxX - 5, y: y, width: 3, height: thumb), fill: mint)
             }
             if inspector.canCopy {
-                action("quote", "КОПИРОВАТЬ  ⇧⌘C", CGRect(x: input.minX, y: box.maxY - 43, width: input.width, height: 33))
+                let number = String(format: "%03d", (inspector.location(at: inspector.cursor)?.message ?? 0) + 1)
+                action("quote", "❝ КОПИРОВАТЬ № " + number + "   ⇧⌘C",
+                       CGRect(x: input.minX, y: box.maxY - 43, width: input.width, height: 33), primary: true)
             }
         }
         for (rect, axis) in [(listRect, results), (textRect, reader)] where axis.maxOffset > 0 {
@@ -270,8 +333,21 @@ extension SearchPage {
             let y = rect.minY + (rect.height - thumb) * CGFloat(axis.offset / axis.maxOffset)
             ctx.addRect(CGRect(x: rect.maxX - 6, y: y, width: 3, height: thumb), fill: mint)
         }
-        label("■  METAL  /  ⌘K ФИЛЬТРЫ", 15, h - 43, 13, mint)
-        label("⌘F ПОИСК   ⇧⌘F В БЕСЕДЕ   ↑↓ ВЫБОР   ↵ ЧИТАТЬ   ESC НАЗАД", right - 465, h - 43, 13, dim)
+        label("■  CHATGPTDIALOGS", 15, h - 43, 12, mint)
+        label("ЛОКАЛЬНЫЙ АРХИВ", 158, h - 43, 12, dim)
+        let hints: String
+        if focus == "find" || focus.hasPrefix("inspect-") || ["quote", "previous", "next"].contains(focus) {
+            hints = "ИНСПЕКТОР   ↑↓ ВЫБОР   ↵ ПЕРЕЙТИ   ⇧⌘C ЦИТАТА   ESC ЗАКРЫТЬ"
+        } else if focus == "reader" {
+            hints = "ПЕРЕПИСКА   ↑↓ ПРОКРУТКА   ⌘I ИНСПЕКТОР   ⇧⌘F В БЕСЕДЕ"
+        } else if focus == "query" {
+            hints = "ПОИСК   ↵ СПИСОК   ⌘K ФИЛЬТРЫ   ESC ОЧИСТИТЬ"
+        } else {
+            hints = "⌘F ПОИСК   ⌘K ФИЛЬТРЫ   ↑↓ ВЫБОР   ESC НАЗАД"
+        }
+        let hintWidth = ctx.atlas.measureWidth(text: hints, role: .monoMedium, sizePt: 12)
+        label(hints, right - 104 - hintWidth, h - 43, 12, dim)
+        label("⌘/ КЛАВИШИ", right - 84, h - 43, 12, blue)
         if returnFocus != nil {
             ctx.activeModalMinZOrder = 10
             ctx.withLayer(.menuOverlay) { displayPanel(ctx, viewportPt) }
@@ -301,14 +377,23 @@ extension SearchPage {
             if focused { trace(ctx, rect) }
             let size: CGFloat = 13
             let textWidth = ctx.atlas.measureWidth(text: title, role: .monoMedium, sizePt: size)
-            let left = dropdown ? x + 10 : max(x + 3, rect.midX - textWidth / 2)
-            ctx.drawText(title, xPt: Float(left), yPt: 132, role: .monoMedium, sizePt: size,
-                         color: color, maxWidthPt: length - (dropdown ? 37 : 6))
+            let left = dropdown ? x + 31 : max(x + 3, rect.midX - textWidth / 2)
+            if let kind = FilterMenuKind(rawValue: id) {
+                _ = ctx.drawSymbol(kind.symbol, centerXPt: Float(x + 16), centerYPt: Float(rect.midY),
+                                   pointSize: 12, color: color)
+            }
+            if id == "reset" {
+                _ = ctx.drawSymbol("line.3.horizontal.decrease.circle", centerXPt: Float(rect.midX),
+                                   centerYPt: Float(rect.midY), pointSize: 15, color: color)
+            } else {
+                ctx.drawText(title, xPt: Float(left), yPt: 132, role: .monoMedium, sizePt: size,
+                             color: color, maxWidthPt: length - (dropdown ? 52 : 6))
+            }
             if dropdown {
                 let opened = filters.kind?.rawValue == id
                 if opened { anchor = rect }
-                ctx.drawText(opened ? "▴" : "▾", xPt: Float(rect.maxX - 20), yPt: 131,
-                             role: .monoMedium, sizePt: 15, color: color)
+                _ = ctx.drawSymbol(opened ? "chevron.up" : "chevron.down", centerXPt: Float(rect.maxX - 15),
+                                   centerYPt: Float(rect.midY), pointSize: 10, color: color)
             }
             ctx.registerHit(HitRegion(id: id, rectPt: rect, role: .button,
                                       label: FilterMenuKind(rawValue: id)?.title ?? title,
@@ -321,13 +406,13 @@ extension SearchPage {
         }
         for (kind, title, selected) in frame.dropdowns {
             let length: CGFloat = switch kind {
-            case .project: max(100, width - x - 15 - 18 - 137 - 126 - 67)
-            case .role: 137
-            case .period: 126
+            case .project: max(100, width - x - 15 - 18 - 151 - 136 - 36)
+            case .role: 151
+            case .period: 136
             }
             item(kind.rawValue, title.uppercased(), length, selected: selected, dropdown: true)
         }
-        item("reset", "СБРОС", 67, available: frame.request.hasFilters)
+        item("reset", "Сбросить фильтры", 36, available: frame.request.hasFilters)
         return anchor
     }
 

@@ -31,6 +31,7 @@ struct SearchFrame {
     let selected: Hit?
     let query: String
     let term: String
+    let projects: Int
     let count: Int?
     let pending: Bool
     let error: String?
@@ -58,6 +59,7 @@ struct SearchFrame {
         pending = model.loading || model.searching || model.request != model.displayed && model.inventory != nil
         hits = pending ? [] : model.hits
         selected = pending ? nil : model.selected
+        projects = model.inventory?.projects.count ?? 0
         count = model.inventory?.recent.count
         error = model.error ?? model.readError
         readingID = model.readingID
@@ -79,7 +81,7 @@ final class SearchPage: ZeroKitPageController {
     weak var canvas: ZeroKitCanvasView?
     var choose: () -> Void = {}
     var reload: () -> Void = {}
-    let field = ZeroKitTextFieldController(regionID: "query", placeholder: "ПОИСК ПО АРХИВУ",
+    let field = ZeroKitTextFieldController(regionID: "query", placeholder: "ПОИСК ПО НАЗВАНИЯМ И СООБЩЕНИЯМ",
                                           fontSizePt: 17, fontRole: .monoMedium, maxLength: 256)
     let filters = MetalFilters()
     let finish = SiloInteractiveEffects()
@@ -141,8 +143,9 @@ final class SearchPage: ZeroKitPageController {
     func update(_ next: SearchFrame, canvas: ZeroKitCanvasView) {
         let initial = self.canvas == nil
         if self.canvas !== canvas { finish.install(on: canvas) }
-        finish.glow = next.effects.glow
-        finish.lines = next.effects.lines
+        // Full-frame bloom also affects body text and filled areas. Match the softer per-label treatment.
+        finish.glow = next.effects.glow * 0.34
+        finish.lines = next.effects.lines * 0.65
         if !next.effects.beam { beamStart = nil }
         if initial || next.waiting != frame.waiting || next.request != frame.request || next.readingID != frame.readingID {
             delay?.cancel()
@@ -180,7 +183,7 @@ final class SearchPage: ZeroKitPageController {
                     book.pending = .init(messageID: message.messageId, utf16: start.utf16Offset(in: text), inset: -38)
                 }
             }
-            if focus == "find" || focus.hasPrefix("inspect") || focus == "quote" {
+            if ["find", "previous", "next", "close-inspector", "quote", "source"].contains(focus) || focus.hasPrefix("inspect") {
                 setFocus(next.selected.map(Self.rowID) ?? "query")
             }
         }
@@ -240,7 +243,13 @@ final class SearchPage: ZeroKitPageController {
         case "reload": reload()
         case "submit": submit()
         case "query", "reader", "find": setFocus(id)
-        case "inspect": toggleInspector()
+        case "source":
+            if let url = frame.selected?.source { NSWorkspace.shared.open(url) }
+        case "inspect", "close-inspector": toggleInspector()
+        case "previous", "next":
+            inspector?.step(id == "next" ? 1 : -1)
+            revealInspector = true
+            setFocus(id)
         case "quote": copyText(inspector?.quote)
         case let id where id.hasPrefix("inspect-"):
             guard let inspector, let index = Int(id.dropFirst(8)), let location = inspector.location(at: index) else { return }
@@ -449,8 +458,8 @@ extension SearchPage {
         if let saved = returnFocus {
             returnFocus = nil
             let missing = saved.hasPrefix("hit-") && !frame.hits.contains { Self.rowID($0) == saved }
-                || saved == "reader" && frame.message == nil
-                || inspector == nil && (saved == "find" || saved.hasPrefix("inspect-") || saved == "quote")
+                || ["reader", "source", "inspect"].contains(saved) && frame.message == nil
+                || inspector == nil && (["find", "previous", "next", "close-inspector", "quote"].contains(saved) || saved.hasPrefix("inspect-"))
             setFocus(missing ? "query" : saved)
         } else {
             submitted = nil
