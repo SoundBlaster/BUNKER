@@ -28,7 +28,14 @@ struct ArchivePage: View {
     @AppStorage("archiveDirectory") private var saved = ""
 
     var body: some View {
-        console
+        Group {
+            if ProcessInfo.processInfo.arguments.contains("--metal-search"), !TerminalSurface.useCanvas {
+                MetalSearch(model: model, choose: choose, reload: reload)
+                    .ignoresSafeArea(.container, edges: .top)
+            } else {
+                console
+            }
+        }
             .environment(\.displayEffects, preferences.current)
             .onAppear(perform: start)
             .onChange(of: model.transcript?.conversationId) {
