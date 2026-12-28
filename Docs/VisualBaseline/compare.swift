@@ -42,11 +42,11 @@ func error(_ a: [UInt8], _ b: [UInt8], x: Range<Int>, y: Range<Int>) -> Double {
 }
 
 guard CommandLine.arguments.count == 2 else { fatalError("Pass the BUNKER_DEMO_PNG output prefix") }
-for scene in ["recent", "inspector"] {
+for scene in ["recent", "inspector", "next"] {
     let original = pixels(URL(filePath: "Docs/screens/\(scene).png"))
     let candidate = pixels(URL(filePath: "\(CommandLine.arguments[1]).\(scene).png"))
-    let split = scene == "recent" ? 414 : 298
-    let end = scene == "recent" ? 1126 : 815
+    let split = scene != "inspector" ? 414 : 298
+    let end = scene != "inspector" ? 1126 : 815
     var regions = [("toolbar", 14..<1126, 0..<165), ("results", 14..<split, 165..<714),
                    ("reader", split..<end, 165..<714), ("footer", 14..<1126, 714..<764)]
     if scene == "inspector" { regions.append(("inspector", end..<1126, 165..<714)) }

@@ -284,7 +284,7 @@ func beamHasVisibleMovingCoreAndStops(stripe: Bool) throws {
     #expect(try pixels(1).isEmpty)
 }
 
-@Test func stripePaceIsBoundedForShortAndTallRows() {
+@MainActor @Test func stripePaceIsBoundedForShortAndTallRows() {
     #expect(StripePass.duration(height: 28) == 0.14)
     #expect(StripePass.duration(height: 76) == 0.2)
     #expect(StripePass.duration(height: 500) == 0.24)
