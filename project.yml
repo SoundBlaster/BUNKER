@@ -46,8 +46,7 @@ targets:
         product: SiloInteraction
     settings:
       base:
-        # Keep the existing settings domain and archive selection across the rename.
-        PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.SiloSearch
+        PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.bunker
         INFOPLIST_KEY_CFBundleDisplayName: BUNKER
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: 1
@@ -62,7 +61,7 @@ targets:
       - package: DialogSearch
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.BUNKERTests
+        PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.bunker.tests
 schemes:
   BUNKER:
     build:
