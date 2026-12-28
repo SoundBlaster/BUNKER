@@ -61,7 +61,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     let firstID = SearchPage.rowID(try #require(model.selected))
     func checkCycle(_ tail: [String]) {
         let order = ["query", "submit", "exact", "semantic", "hybrid", "project", "role", "period",
-                     "inspect", firstID, "reader"] + tail + ["open", "reload"]
+                     "inspect"] + (tail.isEmpty ? [] : ["close-inspector"]) + [firstID, "source", "reader"] + tail + ["display", "open", "reload"]
         page.setFocus("query")
         for id in order.dropFirst() + ["query"] {
             key(kVK_Tab)
@@ -73,9 +73,39 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
         }
     }
     checkCycle([])
+    var changes = [String: Double]()
+    page.saveEffect = { changes[$0] = $1 as? Double }
+    key(kVK_ANSI_Slash, .command)
+    _ = try render()
+    #expect(page.focus == "glow")
+    key(kVK_LeftArrow)
+    #expect(changes["display.glow"] == 0.9)
+    var writes = [String]()
+    page.saveEffect = { key, _ in writes.append(key) }
+    key(kVK_Tab)
+    #expect(page.focus == "lines")
+    page.update(SearchFrame(model, reduceMotion: true, highContrast: true), canvas: canvas)
+    #expect(page.focus == "glow")
+    for id in ["beam", "lines"] {
+        page.handleAction(id: id, pointPt: .zero, modifiers: [], clickCount: 1)
+        #expect(page.focus == "glow")
+    }
+    #expect(writes.isEmpty)
+    key(kVK_Tab)
+    #expect(page.focus == "done")
+    key(kVK_Tab)
+    key(kVK_Tab, .shift)
+    #expect(page.focus == "done")
+    key(kVK_Escape)
+    #expect(page.focus == "query")
+    page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beam: false)), canvas: canvas)
+    page.setFocus("submit")
+    #expect(page.beamStart == nil && page.finish.lines == 0 && page.finish.glow == 0)
+    page.setFocus("query")
+    _ = try render()
     key(kVK_ANSI_I, .command)
     _ = try render()
-    checkCycle(["find", "inspect-0", "quote"])
+    checkCycle(["find", "previous", "next", "inspect-0", "quote"])
     key(kVK_ANSI_I, .command)
     _ = try render()
     key(kVK_ANSI_K, .command)
@@ -219,10 +249,19 @@ func metalSearchOpensDemoMatch() async throws {
     let model = ArchiveModel()
     model.open(folder)
     try await waitForSearch(model)
-    let canvas = try ZeroKitCanvasView(frame: CGRect(x: 0, y: 0, width: 1120, height: 680))
+    let canvas = try ZeroKitCanvasView(frame: CGRect(x: 0, y: 0, width: 1140, height: 764))
     let page = SearchPage(model: model)
     canvas.controller = page
     page.update(SearchFrame(model), canvas: canvas)
+    func capture(_ name: String) throws {
+        guard let output = env["BUNKER_DEMO_PNG"] else { return }
+        page.beamStart = nil
+        let image = try canvas.captureHeadlessSnapshot(scaleOverride: 2, timeOverride: 0).image
+        #expect(image.width == 2280 && image.height == 1528)
+        let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        try data.write(to: URL(filePath: output + "." + name + ".png"))
+    }
+    try capture("recent")
     let initial = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
     canvas.installSceneForTesting(initial.scene)
     canvas.insertText("послесвечение", replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -251,6 +290,39 @@ func metalSearchOpensDemoMatch() async throws {
         let png = try #require(bitmap.representation(using: .png, properties: [:]))
         try png.write(to: URL(filePath: output))
     }
+    page.local.syncExternalText("инерция", force: true)
+    page.searchInside("инерция")
+    await page.localTask?.value
+    let match = try #require(page.inspector?.visit())
+    #expect(match.message == 6)
+    page.visit(match)
+    page.setFocus("find")
+    try capture("inspector")
+    let matchScene = try canvas.captureHeadlessSnapshot(scaleOverride: 1).scene
+    for id in ["clear-query", "clear-find", "origin", "earlier", "later", "following"] {
+        let button = try #require(matchScene.hitRegions.first { $0.id == id })
+        #expect(matchScene.hitTest(pointPt: button.screenCenterPt)?.id == id)
+    }
+    #expect(page.book.visitedMessage == 6)
+    page.handleAction(id: "following", pointPt: .zero, modifiers: [], clickCount: 1)
+    #expect(page.inspector?.selection?.message == 7)
+    #expect(page.book.visitedMessage == 7)
+    page.moveReader("earlier")
+    #expect(page.book.visitedMessage == 6)
+    page.moveReader("origin")
+    #expect(page.book.visitedMessage == nil && page.book.fragment == nil)
+    page.handleAction(id: "clear-find", pointPt: .zero, modifiers: [], clickCount: 1)
+    #expect(page.local.text.isEmpty && page.inspector?.term.isEmpty == true)
+    #expect(model.request.query == "послесвечение")
+    page.toggleDisplay()
+    let panel = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
+    #expect(panel.scene.hitRegions.contains { $0.id == "glow" && $0.isFocused })
+    if let output = env["BUNKER_DEMO_PNG"] {
+        let bitmap = NSBitmapImageRep(cgImage: panel.image)
+        let png = try #require(bitmap.representation(using: .png, properties: [:]))
+        try png.write(to: URL(filePath: output + ".display.png"))
+    }
+    page.toggleDisplay()
     page.handleAction(id: "project", pointPt: .zero, modifiers: [], clickCount: 1)
     let projectMenu = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
     canvas.installSceneForTesting(projectMenu.scene)

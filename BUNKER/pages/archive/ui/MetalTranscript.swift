@@ -5,6 +5,9 @@ import ZeroKitMac
 
 @MainActor
 final class MetalTranscript {
+    static let lineHeight = 23
+    static let headerHeight: Float = 41
+
     struct Position {
         let messageID: String
         let utf16: Int
@@ -27,6 +30,8 @@ final class MetalTranscript {
     var pending: Position?
     var current: Position?
     var message = 0
+    var fragment: Int?
+    var visitedMessage: Int?
     var localTerm = ""
     var localRange: (message: Int, range: Range<Int>)?
     var bases = [Int]()
@@ -47,7 +52,7 @@ final class MetalTranscript {
             }
             layout.rebuild(heights: blocks.map {
                 let chars = max(1, Int(width / 10))
-                return Float(max(1, ($0.text.utf16.count + chars - 1) / chars) * 24 + ($0.first ? 38 : 0))
+                return Float(max(1, ($0.text.utf16.count + chars - 1) / chars) * Self.lineHeight) + ($0.first ? Self.headerHeight : 0)
             })
         }
         func measure(_ i: Int, _ offset: inout Float) {
@@ -68,7 +73,7 @@ final class MetalTranscript {
                 if cursor < text.length, text.character(at: cursor) == 10 { cursor += 1 }
                 return bases[i] + range.location
             }
-            let header: Float = block.first ? 38 : 0
+            let header: Float = block.first ? Self.headerHeight : 0
             let matches = ReaderMatches(text: block.text, term: term, offset: nil, wrapped: lines)
             var highlights = matches.lines
             // A local phrase can cross a boundary chosen for the global query.
@@ -79,7 +84,7 @@ final class MetalTranscript {
                 }
             }
             rows[i] = Row(lines: lines, starts: starts, highlights: highlights, header: header)
-            layout.updateHeightPreservingAnchor(at: i, to: header + Float(lines.count * 24),
+            layout.updateHeightPreservingAnchor(at: i, to: header + Float(lines.count * Self.lineHeight),
                                                 scrollOffsetY: &offset, viewportHeight: height, pinBottomThresholdPt: -1)
         }
         var offset = axis.offset
@@ -90,7 +95,7 @@ final class MetalTranscript {
                 measure(i, &offset)
                 if let row = rows[i] {
                     let line = row.starts.lastIndex(where: { $0 <= target.utf16 }) ?? 0
-                    offset = max(0, layout.topY(for: i) + row.header + Float(line * 24) + target.inset)
+                    offset = max(0, layout.topY(for: i) + row.header + Float(line * Self.lineHeight) + target.inset)
                 }
             }
         }
@@ -107,9 +112,9 @@ final class MetalTranscript {
         if let row = rows[top], !row.starts.isEmpty {
             message = blocks[top].index
             let dy = offset - layout.topY(for: top) - row.header
-            let line = min(row.starts.count - 1, max(0, Int(dy / 24)))
+            let line = min(row.starts.count - 1, max(0, Int(dy / Float(Self.lineHeight))))
             current = Position(messageID: transcript.messages[message].messageId, utf16: row.starts[line],
-                               inset: dy - Float(line * 24))
+                               inset: dy - Float(line * Self.lineHeight))
         }
         if rows.count > max(64, visible.count * 3) { rows = rows.filter { visible.contains($0.key) } }
         return visible
@@ -165,12 +170,46 @@ extension SearchPage {
         guard let inspector else { return }
         let message = inspector.transcript.messages[location.message]
         let start = location.range?.lowerBound.utf16Offset(in: message.content) ?? 0
-        book.pending = .init(messageID: message.messageId, utf16: start, inset: -38)
+        // Centre a local match with surrounding context, preserving the source anchor on resize.
+        let inset: Float = location.range == nil ? -MetalTranscript.headerHeight : -max(MetalTranscript.headerHeight, Float(textRect.height - 112) * 0.56)
+        book.pending = .init(messageID: message.messageId, utf16: start, inset: inset)
+        book.visitedMessage = location.message
         book.localTerm = inspector.term
         book.localRange = location.range.map { (location.message, start..<$0.upperBound.utf16Offset(in: message.content)) }
         book.rows.removeAll()
         book.selection.clear()
         reader = ScrollAxisState()
+        setFocus("reader")
+    }
+
+    func moveReader(_ action: String) {
+        guard let plan = frame.plan, !plan.blocks.isEmpty, let transcript = frame.transcript else { return }
+        let direction = action == "later" ? 1 : -1
+        let block: ReadingPlan.Block
+        if action == "origin" {
+            block = plan.blocks[plan.anchor ?? 0]
+            book.fragment = nil
+            book.visitedMessage = nil
+        } else if let message = book.visitedMessage {
+            let next = min(frame.total - 1, max(0, message + direction))
+            guard let target = plan.blocks.first(where: { $0.index == next }) else { return }
+            block = target
+            book.visitedMessage = next
+        } else {
+            guard !plan.matches.isEmpty else { return }
+            let index = (book.fragment ?? plan.matches.firstIndex(of: plan.anchor ?? -1) ?? 0)
+            let next = (index + direction + plan.matches.count) % plan.matches.count
+            book.fragment = next
+            block = plan.blocks[plan.matches[next]]
+        }
+        let message = transcript.messages[block.index]
+        book.pending = .init(messageID: message.messageId,
+                             utf16: block.sourceRange.lowerBound.utf16Offset(in: message.content), inset: block.first ? -MetalTranscript.headerHeight : 0)
+        book.localRange = nil
+        book.localTerm = ""
+        book.rows.removeAll()
+        book.selection.clear()
+        inspector?.follow(message: block.index)
         setFocus("reader")
     }
 
