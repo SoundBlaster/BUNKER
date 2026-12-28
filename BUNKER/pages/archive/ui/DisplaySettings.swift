@@ -22,7 +22,7 @@ struct DisplaySettings: View {
                     Text("BUNKER   /   АБВ 012").terminalLabel(18)
                         .terminalGlow(color: Panel.mint, radius: 5)
                     Spacer()
-                    Image(systemName: "arrow.clockwise")
+                    ActivityBeam(size: 22)
                 }
                 .padding(16).background(Panel.well)
                 .overlay { Rectangle().strokeBorder(Panel.mint) }

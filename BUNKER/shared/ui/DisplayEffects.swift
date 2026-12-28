@@ -178,3 +178,106 @@ struct SelectionStripe: View {
             .accessibilityHidden(true)
     }
 }
+
+/// Indeterminate work only. Keep the system progress semantics and label.
+struct BeamActivityStyle: ProgressViewStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        DelayedActivity {
+            VStack(spacing: 8) {
+                ActivityBeam()
+                configuration.label?.terminalLabel(14).foregroundStyle(Panel.mint)
+            }
+        }
+    }
+}
+
+/// The task belongs to this wait. Removing the view cancels it before a short
+/// operation can start a timeline or flash its label.
+struct DelayedActivity<Indicator: View>: View {
+    @State private var visible = false
+    @ViewBuilder let content: () -> Indicator
+
+    var body: some View {
+        Color.clear
+            .overlay { if visible { content() } }
+            .task { await ActivityBeam.afterOneOrbit { visible = true } }
+    }
+}
+
+struct ActivityBeam: View {
+    static let period = 1.2
+
+    static func afterOneOrbit(_ show: () -> Void) async {
+        do {
+            try await Task.sleep(for: .seconds(period))
+            try Task.checkCancellation()
+            show()
+        } catch { return }
+    }
+
+    @Environment(\.displayEffects) private var effects
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scene
+    var size: CGFloat = 36
+
+    var body: some View {
+        Group {
+            if effects.beam && !reduceMotion && scene == .active {
+                TimelineView(.animation) { frame in
+                    let time = frame.date.timeIntervalSinceReferenceDate
+                    Orbit(phase: time.truncatingRemainder(dividingBy: Self.period) / Self.period, glow: effects.glow)
+                }
+            } else {
+                Orbit(phase: 0.125, glow: effects.glow)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    struct Orbit: View {
+        let phase: Double
+        let glow: Double
+
+        // Linear distance along the perimeter keeps the speed constant through corners.
+        static func point(_ phase: Double, in box: CGRect) -> CGPoint {
+            let t = (phase - floor(phase)) * 4
+            switch t {
+            case ..<1: return CGPoint(x: box.minX + box.width * t, y: box.minY)
+            case ..<2: return CGPoint(x: box.maxX, y: box.minY + box.height * (t - 1))
+            case ..<3: return CGPoint(x: box.maxX - box.width * (t - 2), y: box.maxY)
+            default: return CGPoint(x: box.minX, y: box.maxY - box.height * (t - 3))
+            }
+        }
+
+        var body: some View {
+            Canvas { context, size in
+                let pad = size.width / 6
+                let box = CGRect(origin: .zero, size: size).insetBy(dx: pad, dy: pad)
+                let tip = Self.point(phase, in: box)
+                let angle = Angle(radians: atan2(tip.y - box.midY, tip.x - box.midX))
+                let gradient = Gradient(stops: [
+                    .init(color: Panel.rule, location: 0),
+                    .init(color: Panel.rule, location: 0.58),
+                    .init(color: Panel.mint, location: 0.94),
+                    .init(color: .white, location: 1)
+                ])
+                let trail = GraphicsContext.Shading.conicGradient(gradient,
+                    center: CGPoint(x: box.midX, y: box.midY), angle: angle)
+                let track = Path(box)
+                let radius = max(1.5, size.width / 16)
+                let core = Path(ellipseIn: CGRect(x: tip.x - radius, y: tip.y - radius,
+                                                  width: radius * 2, height: radius * 2))
+                if glow > 0 {
+                    var halo = context
+                    halo.opacity = glow
+                    halo.addFilter(.blur(radius: pad * 0.48))
+                    halo.stroke(track, with: trail, lineWidth: 3)
+                    halo.fill(core, with: .color(Panel.mint))
+                }
+                context.stroke(track, with: trail, lineWidth: max(1, size.width / 24))
+                context.fill(core, with: .color(.white))
+            }
+        }
+    }
+}

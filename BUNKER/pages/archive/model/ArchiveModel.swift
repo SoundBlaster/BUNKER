@@ -18,6 +18,8 @@ final class ArchiveModel {
     private(set) var elapsed: Int?
     private(set) var loading = false
     private(set) var days = 0
+    private(set) var activityID = UUID()
+    private(set) var readingID = UUID()
 
     @ObservationIgnored private var archive: LocalArchive?
     @ObservationIgnored private var engine: SearchEngine?
@@ -35,6 +37,7 @@ final class ArchiveModel {
         archive = source
         engine = nil
         loading = true
+        activityID = UUID()
         searching = false
         inventory = nil
         hits = []
@@ -83,6 +86,7 @@ final class ArchiveModel {
         }
 
         searching = true
+        activityID = UUID()
         searchTask = Task {
             do {
                 if debounce { try await Task.sleep(for: .milliseconds(criteria.mode == .exact ? 230 : 500)) }
@@ -107,6 +111,7 @@ final class ArchiveModel {
         transcript = nil
         plan = nil
         guard let hit, let archive else { return }
+        readingID = UUID()
         let term = displayed.term
         readTask = Task {
             do {
