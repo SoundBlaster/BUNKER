@@ -27,7 +27,49 @@ struct MetalSearch: View {
     }
 }
 
+enum SearchNotice {
+    case pending(String)
+    case choose
+    case empty
+    case failure(String, archive: Bool, exactFallback: Bool)
+
+    enum Action: String {
+        case exact = "notice-exact", retry = "notice-retry", open = "notice-open"
+        var title: String {
+            switch self {
+            case .exact: "ТОЧНЫЙ ПОИСК"
+            case .retry: "ПОВТОРИТЬ"
+            case .open: "ВЫБРАТЬ АРХИВ"
+            }
+        }
+    }
+
+    var actions: [Action] {
+        switch self {
+        case .pending, .empty: []
+        case .choose: [.open]
+        case .failure(_, _, let fallback): fallback ? [.exact, .retry, .open] : [.retry, .open]
+        }
+    }
+
+    var content: (title: String, detail: String) {
+        switch self {
+        case .pending(let title): (title, "")
+        case .choose: ("ОТКРЫТЬ CHATGPTDIALOGS", "Выберите папку аккаунта с локальной копией переписок или папку dialogs.")
+        case .empty: ("ДИАЛОГИ НЕ НАЙДЕНЫ", "Попробуйте другую фразу или измените фильтры.")
+        case .failure(let detail, let archive, _): (archive ? "АРХИВ НЕДОСТУПЕН" : "ОШИБКА ПОИСКА", detail)
+        }
+    }
+}
+
 struct SearchFrame {
+    var notice: SearchNotice?
+
+    func missingAction(_ id: String) -> Bool {
+        guard let action = SearchNotice.Action(rawValue: id) else { return false }
+        return notice?.actions.contains(action) != true
+    }
+
     let request: Request
     let dropdowns: [(FilterMenuKind, String, Bool)]
     let hits: [Hit]
@@ -76,7 +118,16 @@ struct SearchFrame {
         elapsed = model.elapsed
         projects = model.inventory?.projects.count ?? 0
         count = model.inventory?.recent.count
-        error = model.error ?? model.readError
+        error = pending ? nil : model.error ?? model.readError
+        if pending {
+            notice = .pending(model.loading ? "ОТКРЫВАЮ КАТАЛОГ…" : "ИЩУ…")
+        } else if let failure = model.error {
+            notice = .failure(failure, archive: count == nil, exactFallback: count != nil && request.mode != .exact)
+        } else if count == nil {
+            notice = .choose
+        } else if hits.isEmpty {
+            notice = .empty
+        }
         readingID = model.readingID
         transcript = model.transcript
         plan = model.plan
@@ -238,6 +289,7 @@ final class SearchPage: ZeroKitPageController {
             resultRows.rebuild(heights: next.hits.map { Self.rowHeight($0) })
         }
         frame = next
+        if next.missingAction(focus) { setFocus("query") }
         if returnFocus != nil && !next.allows(focus) { setFocus("glow") }
     }
 
@@ -274,6 +326,16 @@ final class SearchPage: ZeroKitPageController {
             return
         }
         if filterAction(id) { return }
+        if let action = SearchNotice.Action(rawValue: id) {
+            guard !frame.missingAction(id) else { return }
+            setFocus("query")
+            switch action {
+            case .exact: model.request.mode = .exact
+            case .retry: reload()
+            case .open: choose()
+            }
+            return
+        }
         switch id {
         case "clear-query": setFocus("query"); field.clearText()
         case "clear-find": setFocus("find"); local.clearText()
@@ -378,11 +440,15 @@ final class SearchPage: ZeroKitPageController {
         if returnFocus != nil { return displayKey(event) }
         if event.modifiers.contains(.command) {
             if filters.kind != nil {
-                guard [kVK_ANSI_K, kVK_ANSI_F, kVK_ANSI_I, kVK_ANSI_R, kVK_ANSI_O].contains(code) else { return false }
+                guard [kVK_ANSI_0, kVK_ANSI_K, kVK_ANSI_F, kVK_ANSI_I, kVK_ANSI_R, kVK_ANSI_O].contains(code) else { return false }
                 closeFilter()
                 if code == kVK_ANSI_K { return true }
             }
             switch code {
+            case kVK_ANSI_0:
+                guard model.inventory != nil else { return false }
+                model.resetFilters()
+                setFocus("project")
             case kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3:
                 guard model.inventory != nil else { return false }
                 let mode: Request.Mode = code == kVK_ANSI_1 ? .exact : code == kVK_ANSI_2 ? .semantic : .hybrid
@@ -513,7 +579,7 @@ extension SearchPage {
     func toggleDisplay() {
         if let saved = returnFocus {
             returnFocus = nil
-            let missing = saved == "clear-query" && frame.query.isEmpty
+            let missing = frame.missingAction(saved) || saved == "clear-query" && frame.query.isEmpty
                 || saved == "clear-find" && local.text.isEmpty
                 || saved == "following" && inspector?.following == nil
                 || ["origin", "earlier", "later"].contains(saved) && book.visitedMessage == nil && frame.plan?.matches.isEmpty != false

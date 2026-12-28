@@ -160,6 +160,47 @@ extension SearchPage {
         action("submit", "НАЙТИ  ↵", CGRect(x: right - 136, y: 66, width: 136, height: 46), primary: true)
 
         let anchor = filterStrip(ctx, width: w, hover: hoveredID)
+        func footer() {
+            label("■  CHATGPTDIALOGS", 15, h - 40, 12, mint)
+            label(frame.elapsed.map { "\($0) МС" } ?? "ЛОКАЛЬНЫЙ АРХИВ", 152, h - 40, 12, dim)
+            let hints: String
+            if focus == "find" || focus.hasPrefix("inspect-") || ["following", "quote", "previous", "next"].contains(focus) {
+                hints = "ИНСПЕКТОР   ↑↓ ВЫБОР   ↵ ПЕРЕЙТИ   ⇧⌘C ЦИТАТА   ESC ЗАКРЫТЬ"
+            } else if focus == "reader" {
+                hints = "ТЕКСТ   ↑↓ СТРОКИ   N ФРАГМЕНТ   ⌘I ИНСПЕКТОР   ⇧⌘F В БЕСЕДЕ"
+            } else if filterIDs.contains(focus) {
+                hints = "ФИЛЬТРЫ   ←→ ВЫБОР   ↵ ОТКРЫТЬ   ⌘0 СБРОС   ESC НАЗАД"
+            } else if focus == "query" {
+                hints = "ПОИСК   ↵ СПИСОК   ⌘K ФИЛЬТРЫ   ⌘1–3 РЕЖИМ   ESC ОЧИСТИТЬ"
+            } else {
+                hints = "⌘F ПОИСК   ⌘K ФИЛЬТРЫ   ↑↓ ВЫБОР   ESC НАЗАД"
+            }
+            let hintWidth = ctx.atlas.measureWidth(text: hints, role: .monoMedium, sizePt: 12)
+            let parts = hints.components(separatedBy: "   ")
+            let start = right - 104 - hintWidth
+            ctx.addRect(CGRect(x: start - 6, y: h - 42, width: CGFloat(parts[0].count) * 7.4 + 12, height: 20), fill: mint)
+            label(parts[0], start, h - 40, 12, base)
+            label(String(hints.dropFirst(parts[0].count + 3)), start + CGFloat(parts[0].count + 3) * 7.3, h - 40, 12, dim)
+            label("⌘/ КЛАВИШИ", right - 84, h - 40, 12, blue)
+            if returnFocus != nil {
+                ctx.activeModalMinZOrder = 10
+                ctx.withLayer(.menuOverlay) { displayPanel(ctx, viewportPt) }
+            } else if let anchor {
+                ctx.activeModalMinZOrder = 10
+                ctx.withLayer(.menuOverlay) {
+                    drawFilterMenu(ctx, anchor: anchor, viewport: viewportPt, hover: hoveredID)
+                }
+            }
+        }
+        if let notice = frame.notice {
+            listRect = .zero
+            textRect = .zero
+            inspectorRect = .zero
+            drawNotice(notice, in: CGRect(x: 15, y: 165, width: w - 30, height: h - 215),
+                       ctx: ctx, hover: hoveredID)
+            footer()
+            return
+        }
         let columns = ArchiveColumns(width: w - 30, inspecting: inspector != nil)
         listRect = CGRect(x: 15, y: 197, width: columns.results, height: h - 247)
         textRect = CGRect(x: listRect.maxX + ArchiveColumns.gap, y: 197, width: columns.reader, height: h - 247)
@@ -273,15 +314,20 @@ extension SearchPage {
                     ctx.addRect(CGRect(x: area.minX, y: y, width: 2, height: height), fill: gold, clipPt: viewport)
                 }
                 if block.first {
-                    label(String(format: "%03d", block.index + 1) + "   " + Panel.role(message.role).uppercased(),
-                          x, y + 14, 12, message.role == "user" ? mint : blue, width, clip: body)
+                    let role = Panel.role(message.role).uppercased()
+                    label(String(format: "%03d", block.index + 1), x, y + 16, 12, dim, width, clip: body)
+                    label(role, x + 31, y + 16, 12, message.role == "user" ? mint : blue, width - 31, clip: body)
                     if let time = message.createTime, width >= 251 {
                         let stamp = Date(timeIntervalSince1970: time).formatted(.dateTime.day().month().year()
                             .hour().minute().locale(Locale(identifier: "ru_RU"))).uppercased()
                         let length = ctx.atlas.measureWidth(text: stamp, role: .monoMedium, sizePt: 12)
-                        label(stamp, body.maxX - length, y + 14, 12, dim, clip: body)
-                        ctx.addRect(CGRect(x: x + 108, y: y + 22, width: width - 122 - length, height: 1),
-                                    fill: rule, clipPt: body)
+                        label(stamp, body.maxX - length, y + 16, 12, dim, clip: body)
+                        let start = x + 40 + ctx.atlas.measureWidth(text: role, role: .monoMedium, sizePt: 12)
+                        let end = body.maxX - length - 9
+                        if end > start {
+                            ctx.addRect(CGRect(x: start, y: y + 23, width: end - start, height: 1),
+                                        fill: rule, clipPt: body)
+                        }
                     }
                 }
                 let top = y + CGFloat(row.header)
@@ -313,8 +359,7 @@ extension SearchPage {
             label(notice, x, 258, 13, dim, width)
             ctx.registerHit(HitRegion(id: "status", rectPt: textRect, role: .staticText, label: hit.title, value: notice))
         } else {
-            let status = frame.error ?? (frame.pending ? "ИДЁТ ПОИСК…" : frame.count == nil ? "ОТКРОЙТЕ АРХИВ  ⌘O" :
-                frame.selected == nil ? "СОВПАДЕНИЙ НЕТ" : "ЧТЕНИЕ…")
+            let status = frame.error ?? "ЧТЕНИЕ…"
             if !frame.waiting || activityStart != nil {
                 let inset: CGFloat = frame.waiting ? 30 : 0
                 if frame.waiting {
@@ -408,38 +453,52 @@ extension SearchPage {
             let y = rect.minY + (rect.height - thumb) * CGFloat(axis.offset / axis.maxOffset)
             ctx.addRect(CGRect(x: rect.maxX - 6, y: y, width: 3, height: thumb), fill: mint)
         }
-        label("■  CHATGPTDIALOGS", 15, h - 40, 12, mint)
-        label(frame.elapsed.map { "\($0) МС" } ?? "ЛОКАЛЬНЫЙ АРХИВ", 152, h - 40, 12, dim)
-        let hints: String
-        if focus == "find" || focus.hasPrefix("inspect-") || ["following", "quote", "previous", "next"].contains(focus) {
-            hints = "ИНСПЕКТОР   ↑↓ ВЫБОР   ↵ ПЕРЕЙТИ   ⇧⌘C ЦИТАТА   ESC ЗАКРЫТЬ"
-        } else if focus == "reader" {
-            hints = "ТЕКСТ   ↑↓ СТРОКИ   N ФРАГМЕНТ   ⌘I ИНСПЕКТОР   ⇧⌘F В БЕСЕДЕ"
-        } else if focus == "query" {
-            hints = "ПОИСК   ↵ СПИСОК   ⌘K ФИЛЬТРЫ   ⌘1–3 РЕЖИМ   ESC ОЧИСТИТЬ"
-        } else {
-            hints = "⌘F ПОИСК   ⌘K ФИЛЬТРЫ   ↑↓ ВЫБОР   ESC НАЗАД"
-        }
-        let hintWidth = ctx.atlas.measureWidth(text: hints, role: .monoMedium, sizePt: 12)
-        let parts = hints.components(separatedBy: "   ")
-        let start = right - 104 - hintWidth
-        ctx.addRect(CGRect(x: start - 6, y: h - 42, width: CGFloat(parts[0].count) * 7.4 + 12, height: 20), fill: mint)
-        label(parts[0], start, h - 40, 12, base)
-        label(String(hints.dropFirst(parts[0].count + 3)), start + CGFloat(parts[0].count + 3) * 7.3, h - 40, 12, dim)
-        label("⌘/ КЛАВИШИ", right - 84, h - 40, 12, blue)
-        if returnFocus != nil {
-            ctx.activeModalMinZOrder = 10
-            ctx.withLayer(.menuOverlay) { displayPanel(ctx, viewportPt) }
-        } else if let anchor {
-            ctx.activeModalMinZOrder = 10
-            ctx.withLayer(.menuOverlay) {
-                drawFilterMenu(ctx, anchor: anchor, viewport: viewportPt, hover: hoveredID)
-            }
-        }
+        footer()
     }
 }
 
 extension SearchPage {
+    private func drawNotice(_ notice: SearchNotice, in area: CGRect, ctx: RenderContext, hover: String?) {
+        let (title, detail) = notice.content
+        ctx.registerHit(HitRegion(id: "status", rectPt: area, role: .staticText, label: title, value: detail))
+        if case .pending = notice, activityStart == nil { return }
+        let lines = ctx.atlas.wrapLines(text: detail, role: .mono, sizePt: 14, maxWidthPt: 490, maxLines: 3)
+        let actions = notice.actions
+        let buttons: CGFloat = actions.isEmpty ? 0 : 29
+        let textHeight: CGFloat = detail.isEmpty ? 23 : 35 + CGFloat(lines.count * 21)
+        let top = min(area.maxY - textHeight - (actions.isEmpty ? 0 : 53),
+                      (area.midY - (textHeight + buttons) / 2).rounded())
+        func centered(_ value: String, at y: CGFloat, size: CGFloat, role: FontRole, color: Ink) {
+            let width = ctx.atlas.measureWidth(text: value, role: role, sizePt: size)
+            ctx.drawText(value, xPt: Float((area.midX - width / 2).rounded()), yPt: Float(y),
+                         role: role, sizePt: size, color: color, clipPt: area)
+        }
+        centered(title, at: top, size: 19, role: .monoMedium, color: light)
+        if case .pending = notice {
+            let orbit = CGRect(x: area.midX - 8, y: top - 29, width: 16, height: 16)
+            ctx.addRect(orbit, fill: .zero, border: mint, borderWidthPt: 1)
+            trace(ctx, orbit, looping: true)
+        }
+        for (i, line) in lines.enumerated() {
+            centered(line.text, at: top + 35 + CGFloat(i * 21), size: 14, role: .mono, color: dim)
+        }
+        let widths = actions.map { ctx.atlas.measureWidth(text: $0.title, role: .monoMedium, sizePt: 13) + 24 }
+        var x = (area.midX - (widths.reduce(0, +) + CGFloat(max(0, actions.count - 1) * 16)) / 2).rounded()
+        for (action, width) in zip(actions, widths) {
+            let id = action.rawValue
+            let box = CGRect(x: x, y: top + textHeight + 28, width: width, height: 26)
+            let focused = focus == id
+            ctx.addRect(box, radiusPt: 5, fill: focused || hover == id ? wash : Ink(0.09, 0.12, 0.13, 1),
+                        border: focused ? gold : .zero, borderWidthPt: focused ? 1 : 0)
+            if focused { trace(ctx, box) }
+            ctx.drawText(action.title, xPt: Float(x + 12), yPt: Float(box.minY + 5),
+                         role: .monoMedium, sizePt: 13, color: focused ? gold : light)
+            ctx.registerHit(HitRegion(id: id, rectPt: box, role: .button, label: action.title,
+                                      isFocused: focused, suppressDefaultFocusRing: true))
+            x += width + 16
+        }
+    }
+
     private func filterStrip(_ ctx: RenderContext, width: CGFloat, hover: String?) -> CGRect? {
         let enabled = frame.count != nil
         var x: CGFloat = 15
@@ -450,10 +509,21 @@ extension SearchPage {
             let focused = focus == id || filters.kind?.rawValue == id
             let active = enabled && available
             let solid = selected && !dropdown
-            let color = !active ? rule : solid ? base : selected ? gold : light
+            let color = !active ? rule : solid ? base : selected ? gold : dropdown ? light : mint
             ctx.addRect(rect, fill: solid ? mint : hover == id || focused ? wash : base,
                         border: focused ? gold : selected ? mint : rule, borderWidthPt: focused ? 2 : 1)
-            if focused { trace(ctx, rect) }
+            if focused {
+                let color = solid ? base : gold
+                for x in [rect.minX + 3, rect.maxX - 5] {
+                    for y in [rect.minY + 3, rect.maxY - 9] {
+                        let left = x < rect.midX ? x : x - 4
+                        let top = y < rect.midY ? y : y + 4
+                        ctx.addRect(CGRect(x: x, y: y, width: 2, height: 6), fill: color)
+                        ctx.addRect(CGRect(x: left, y: top, width: 6, height: 2), fill: color)
+                    }
+                }
+                trace(ctx, rect)
+            }
             let size: CGFloat = 13
             let textWidth = ctx.atlas.measureWidth(text: title, role: .monoMedium, sizePt: size)
             let left = dropdown ? x + 31 : max(x + 3, rect.midX - textWidth / 2)
@@ -478,20 +548,24 @@ extension SearchPage {
                                       label: FilterMenuKind(rawValue: id)?.title ?? title,
                                       value: dropdown ? title : nil, isSelected: selected, isFocused: focused,
                                       isEnabled: active, isInteractive: active, suppressDefaultFocusRing: true))
-            x = rect.maxX + 6
+            x = rect.maxX + (dropdown || id == "hybrid" ? 10 : 6)
         }
         for mode in Request.Mode.allCases {
             item(mode.rawValue, mode.terminalTitle, 96, selected: frame.request.mode == mode)
         }
+        // Match the SwiftUI 162/150 pt controls and shrink them together in narrow windows.
+        let available = width - x - 15 - 30 - 28
+        let roleWidth = min(162, floor(available * 0.33))
+        let periodWidth = min(150, floor(available * 0.31))
         for (kind, title, selected) in frame.dropdowns {
             let length: CGFloat = switch kind {
-            case .project: max(100, width - x - 15 - 18 - 151 - 136 - 36)
-            case .role: 151
-            case .period: 136
+            case .project: available - roleWidth - periodWidth
+            case .role: roleWidth
+            case .period: periodWidth
             }
             item(kind.rawValue, title.uppercased(), length, selected: selected, dropdown: true)
         }
-        item("reset", "Сбросить фильтры", 36, available: frame.request.hasFilters)
+        item("reset", "Сбросить фильтры", 28, available: frame.request.hasFilters)
         return anchor
     }
 
