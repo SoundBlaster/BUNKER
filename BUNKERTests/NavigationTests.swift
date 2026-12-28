@@ -5,11 +5,11 @@ import Testing
 
 @Test func tabReachesEachPaneInBothDirections() {
     var nav = ArchiveNavigation()
-    for pane in [ArchiveNavigation.Pane.results, .reader, .filters, .query] {
+    for pane in [ArchiveNavigation.Pane.filters, .results, .reader, .query] {
         nav.cycle(1, content: .ready)
         #expect(nav.pane == pane)
     }
-    for pane in [ArchiveNavigation.Pane.filters, .reader, .results, .query] {
+    for pane in [ArchiveNavigation.Pane.reader, .results, .filters, .query] {
         nav.cycle(-1, content: .ready)
         #expect(nav.pane == pane)
     }
@@ -19,7 +19,7 @@ import Testing
     #expect(nav.pane == .query)
     nav.cycle(1, content: .resultsOnly)
     nav.cycle(1, content: .resultsOnly)
-    #expect(nav.pane == .filters)
+    #expect(nav.pane == .results)
 }
 
 @Test func filterDismissalWaitsForTheLatestResults() {
