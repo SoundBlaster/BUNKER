@@ -85,3 +85,30 @@ import Testing
     #expect(!ArchiveKey.submit.repeats && !ArchiveKey.back.repeats)
     #expect(ArchiveKey.read(.line(1)).repeats)
 }
+
+@MainActor
+@Test func filterMenusKeepPreviewSeparateAndRestoreCommittedSelection() {
+    let model = ArchiveModel()
+    model.request.query = "тест"
+    let role = FilterMenuKind.role
+    var authors = role.selection(in: model)
+    authors.move(by: 2)
+    #expect(model.request.role == .any)
+    #expect(authors.highlighted == 2)
+    role.apply(2, from: authors, to: model)
+    #expect(model.request.role == .assistant)
+    #expect(role.selection(in: model).selected == 2)
+
+    let period = FilterMenuKind.period
+    for (index, days) in [0, 7, 30, 90, 365, 0].enumerated() {
+        let choice = index == 5 ? 0 : index
+        period.apply(choice, from: period.selection(in: model), to: model)
+        #expect(model.days == days)
+        #expect((model.request.since == nil) == (days == 0))
+        #expect(period.selection(in: model).selected == choice)
+        #expect(model.request.role == .assistant)
+    }
+    model.resetFilters()
+    #expect(role.selection(in: model).selected == 0)
+    #expect(model.request.query == "тест")
+}

@@ -1,15 +1,82 @@
+import DialogSearch
 import SiloComponents
 import SiloInteraction
 import SwiftUI
 
-struct ProjectAnchor: PreferenceKey {
-    static var defaultValue: Anchor<CGRect>? { nil }
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-        value = nextValue() ?? value
+enum FilterMenuKind: String {
+    case project, role, period
+
+    init?(_ filter: ArchiveNavigation.Filter) {
+        switch filter {
+        case .project: self = .project
+        case .role: self = .role
+        case .period: self = .period
+        default: return nil
+        }
+    }
+
+    var filter: ArchiveNavigation.Filter {
+        switch self {
+        case .project: .project
+        case .role: .role
+        case .period: .period
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .project: "Проект"
+        case .role: "Автор"
+        case .period: "Период"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .project: "folder"
+        case .role: "person"
+        case .period: "calendar"
+        }
+    }
+
+    private static let periods = [0, 7, 30, 90, 365]
+
+    @MainActor func selection(in model: ArchiveModel) -> SiloSelectState {
+        switch self {
+        case .project:
+            let names = model.inventory?.projects ?? []
+            let selected = model.request.project.flatMap { names.firstIndex(of: $0) }.map { $0 + 1 }
+            return SiloSelectState(options: ["ВСЕ ПРОЕКТЫ"] + names, selected: selected ?? 0)
+        case .role:
+            let roles = Request.Role.allCases
+            let names = roles.map { $0 == .any ? "ВСЕ АВТОРЫ" : Panel.role($0.rawValue).uppercased() }
+            return SiloSelectState(options: names, selected: roles.firstIndex(of: model.request.role))
+        case .period:
+            let names = Self.periods.map { $0 == 0 ? "ВСЁ ВРЕМЯ" : "\($0) ДНЕЙ" }
+            return SiloSelectState(options: names, selected: Self.periods.firstIndex(of: model.days) ?? 0)
+        }
+    }
+
+    @MainActor func apply(_ index: Int, from state: SiloSelectState, to model: ArchiveModel) {
+        guard state.options.indices.contains(index) else { return }
+        switch self {
+        case .project: model.request.project = index == 0 ? nil : state.options[index]
+        case .role: model.request.role = Request.Role.allCases[index]
+        case .period: model.setPeriod(Self.periods[index])
+        }
     }
 }
 
-struct ProjectMenu: View {
+struct FilterAnchor: PreferenceKey {
+    static var defaultValue: [FilterMenuKind: Anchor<CGRect>] { [:] }
+    static func reduce(value: inout [FilterMenuKind: Anchor<CGRect>],
+                       nextValue: () -> [FilterMenuKind: Anchor<CGRect>]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
+struct FilterMenu: View {
+    let kind: FilterMenuKind
     @Binding var state: SiloSelectState
     let layout: SiloSelectLayout
     let accept: (Int) -> Void
@@ -26,17 +93,25 @@ struct ProjectMenu: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(Panel.mint)
-                TextField("ПОИСК ПРОЕКТА", text: Binding(get: { state.query }, set: { state.search($0) }))
-                    .textFieldStyle(.plain).focusEffectDisabled().focused($typing)
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(Panel.light)
-                    .accessibilityLabel("Поиск проекта")
-                    .accessibilityHint("Стрелками выберите проект, Return применит фильтр")
-                    .accessibilityIdentifier("project.query")
-                if !state.query.isEmpty {
-                    Button { state.search(""); typing = true } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.plain).focusable(false).accessibilityLabel("Очистить поиск проекта")
+                if kind == .project {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Panel.mint)
+                    TextField("ПОИСК ПРОЕКТА", text: Binding(get: { state.query }, set: { state.search($0) }))
+                        .textFieldStyle(.plain).focusEffectDisabled().focused($typing)
+                        .font(.system(size: 13, design: .monospaced))
+                        .foregroundStyle(Panel.light)
+                        .accessibilityLabel("Поиск проекта")
+                        .accessibilityHint("Стрелками выберите проект, Return применит фильтр")
+                        .accessibilityIdentifier("project.query")
+                    if !state.query.isEmpty {
+                        Button { state.search(""); typing = true } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.plain).focusable(false).accessibilityLabel("Очистить поиск проекта")
+                    }
+                } else {
+                    Image(systemName: kind.symbol).foregroundStyle(Panel.mint)
+                    Text(kind.title).terminalLabel(13, weight: .semibold).foregroundStyle(Panel.mint)
+                    Spacer()
+                    Image(systemName: "arrow.up.arrow.down").font(.system(size: 11)).foregroundStyle(Panel.dim)
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, 12)
@@ -48,7 +123,7 @@ struct ProjectMenu: View {
         }
         .background {
             Instrument(glow: 0.36) {
-                SiloSelect(counter: counter, hint: "ENTER  ВЫБРАТЬ   ESC  НАЗАД")
+                SiloSelect(counter: counter, hint: kind == .project ? "ENTER  ВЫБРАТЬ   ESC  НАЗАД" : "ENTER")
             }
         }
         .background(Panel.base)
@@ -58,6 +133,7 @@ struct ProjectMenu: View {
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, cancel)
         .task {
+            guard kind == .project else { return }
             await Task.yield()
             if !Task.isCancelled { typing = true }
         }
@@ -144,6 +220,6 @@ struct ProjectMenu: View {
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityValue(active ? "В фокусе" : "")
-        .accessibilityIdentifier("project.option.\(index)")
+        .accessibilityIdentifier("\(kind.rawValue).option.\(index)")
     }
 }
