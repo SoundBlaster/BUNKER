@@ -109,26 +109,17 @@ struct FilterBar: View {
     typealias Filter = ArchiveNavigation.Filter
     @Bindable var model: ArchiveModel
     let cursor: Filter?
-    let activation: [Filter: UUID]
-    private let periods: [(Int, String)] = [(0, "Всё время"), (7, "7 дней"), (30, "30 дней"), (90, "90 дней"), (365, "365 дней")]
+    let opened: FilterMenuKind?
+    let open: (FilterMenuKind) -> Void
 
     var body: some View {
-        let projects = model.inventory?.projects ?? []
-        let roles = Request.Role.allCases
         HStack(spacing: 10) {
             ModeStrip(mode: $model.request.mode, cursor: cursor?.mode)
-            dropdown(.project, label: "Проект", symbol: "folder", options: ["ВСЕ ПРОЕКТЫ"] + projects,
-                     selection: model.request.project.flatMap { projects.firstIndex(of: $0) }.map { $0 + 1 } ?? 0) { index in
-                model.request.project = index == 0 ? nil : projects[index - 1]
-            }
-            dropdown(.role, label: "Автор", symbol: "person",
-                     options: roles.map { $0 == .any ? "ВСЕ АВТОРЫ" : Panel.role($0.rawValue).uppercased() },
-                     selection: roles.firstIndex(of: model.request.role) ?? 0) { model.request.role = roles[$0] }
+            dropdown(.project)
+            dropdown(.role)
                 .frame(width: 162)
                 .help("Искать в сообщениях автора или в заголовках. Применяется при вводе запроса.")
-            dropdown(.period, label: "Период", symbol: "calendar", options: periods.map { $0.1.uppercased() },
-                     selection: periods.firstIndex { $0.0 == model.days } ?? 0) { model.setPeriod(periods[$0].0) }
-                .frame(width: 150)
+            dropdown(.period).frame(width: 150)
             Tool(symbol: "line.3.horizontal.decrease.circle", label: "Сбросить фильтры") {
                 model.resetFilters()
             }
@@ -138,25 +129,27 @@ struct FilterBar: View {
         }
     }
 
-    private func dropdown(_ key: Filter, label: String, symbol: String, options: [String], selection: Int,
-                          select: @escaping (Int) -> Void) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 12))
-            Text(options[selection]).terminalContent(13).lineLimit(1)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.down").font(.system(size: 10))
+    private func dropdown(_ kind: FilterMenuKind) -> some View {
+        let state = kind.selection(in: model)
+        let selected = state.selected ?? 0
+        let title = state.options[selected]
+        return Button { open(kind) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: kind.symbol).font(.system(size: 12))
+                Text(title).terminalContent(13).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: opened == kind ? "chevron.up" : "chevron.down").font(.system(size: 10))
+            }
+            .padding(.horizontal, 11).frame(height: 30)
+            .foregroundStyle(selected == 0 ? Panel.body : Panel.amber)
+            .background(Panel.well)
+            .overlay { Rectangle().strokeBorder(selected == 0 ? Panel.rule : Panel.amber) }
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 11)
-        .frame(height: 30)
-        .foregroundStyle(selection != 0 ? Panel.amber : Panel.body)
-        .background(Panel.well)
-        .accessibilityHidden(true)
-        .overlay {
-            Rectangle().strokeBorder(selection != 0 ? Panel.amber : Panel.rule)
-            OptionMenu(label: label, options: options, selection: selection,
-                       activation: activation[key], select: select)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .terminalFocus(cursor == key)
+        .buttonStyle(.plain).focusable(false)
+        .accessibilityLabel(kind.title).accessibilityValue(title)
+        .accessibilityIdentifier("\(kind.rawValue).open")
+        .terminalFocus(cursor == kind.filter || opened == kind)
+        .anchorPreference(key: FilterAnchor.self, value: .bounds) { [kind: $0] }
     }
 }
