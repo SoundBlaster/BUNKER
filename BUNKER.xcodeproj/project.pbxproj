@@ -544,7 +544,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.SiloSearch;
+				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.bunker;
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -559,7 +559,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.BUNKERTests;
+				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.bunker.tests;
 				SDKROOT = macosx;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BUNKER.app/Contents/MacOS/BUNKER";
 			};
@@ -575,7 +575,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.BUNKERTests;
+				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.bunker.tests;
 				SDKROOT = macosx;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BUNKER.app/Contents/MacOS/BUNKER";
 			};
@@ -595,7 +595,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.SiloSearch;
+				PRODUCT_BUNDLE_IDENTIFIER = ru.egormerkushev.bunker;
 				SDKROOT = macosx;
 			};
 			name = Debug;

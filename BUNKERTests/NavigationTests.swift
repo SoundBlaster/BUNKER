@@ -112,3 +112,27 @@ import Testing
     #expect(role.selection(in: model).selected == 0)
     #expect(model.request.query == "тест")
 }
+
+@Test func legacyPreferencesMigrateOnceWithoutOverwritingNewChoices() throws {
+    let old = UUID().uuidString
+    let current = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: current))
+    defer {
+        defaults.removePersistentDomain(forName: old)
+        defaults.removePersistentDomain(forName: current)
+    }
+    defaults.setPersistentDomain(["archiveDirectory": "/demo", "display.beam": false,
+                                  "display.glow": 0.0, "display.lines": 0.7, "other": "skip"],
+                                 forName: old)
+    defaults.set(0.3, forKey: "display.lines")
+    LegacyPreferences.migrate(into: defaults, from: old)
+    #expect(defaults.string(forKey: "archiveDirectory") == "/demo")
+    #expect(defaults.object(forKey: "display.beam") as? Bool == false)
+    #expect(defaults.object(forKey: "display.glow") as? Double == 0)
+    #expect(defaults.double(forKey: "display.lines") == 0.3)
+    #expect(defaults.object(forKey: "other") == nil)
+    defaults.removeObject(forKey: "archiveDirectory")
+    LegacyPreferences.migrate(into: defaults, from: old)
+    #expect(defaults.string(forKey: "archiveDirectory") == nil)
+    #expect(defaults.persistentDomain(forName: old)?["archiveDirectory"] as? String == "/demo")
+}
