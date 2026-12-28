@@ -4,6 +4,9 @@ options:
     macOS: "15.0"
   createIntermediateGroups: true
 packages:
+  ZeroKit:
+    url: https://github.com/OskarGroth/ZeroKit.git
+    revision: dadcfa817cd9a178bb9eadd5e858d3722038f820
   DialogSearch:
     path: Packages/DialogSearch
   SiloCore:
@@ -39,6 +42,10 @@ targets:
       - package: SiloComponents
       - package: SiloCanvas
       - package: SiloZeroKit
+      - package: ZeroKit
+        product: ZeroKitCore
+      - package: ZeroKit
+        product: ZeroKitMac
       - package: SiloPhosphor
       - package: SiloInteraction
         product: SiloSwiftUI

@@ -1,0 +1,156 @@
+import AppKit
+import Carbon.HIToolbox
+import DialogSearch
+import Metal
+import Testing
+import ZeroKitCore
+import ZeroKitMac
+@testable import BUNKER
+
+@MainActor
+private func waitForSearch(_ model: ArchiveModel) async throws {
+    for _ in 0..<300 {
+        if !model.loading && !model.searching && (model.transcript != nil || model.error != nil || model.readError != nil) {
+            break
+        }
+        try await Task.sleep(for: .milliseconds(20))
+    }
+    try #require(model.error == nil && model.readError == nil && model.transcript != nil)
+}
+
+@MainActor
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func metalSearchTracksKeyboardSelectionAndScroll() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let folder = root.appending(path: "dialogs")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    var items = [[String: String]]()
+    for i in 1...16 {
+        let id = UUID().uuidString
+        let title = "Архив \(i)"
+        items.append(["id": id, "title": title, "update_time": String(format: "2026-12-%02dT12:00:00Z", i)])
+        let content = String(repeating: "Векторный дисплей \(i) и прокрутка. ", count: 90)
+        let data: [String: Any] = ["conversation_id": id, "title": title,
+                                   "messages": i == 1 ? [] : [["message_id": id, "role": "user", "content": content]]]
+        try JSONSerialization.data(withJSONObject: data).write(to: folder.appending(path: "\(id).json"))
+    }
+    let catalog: [String: Any] = ["projects": [String: String](), "conversations": items]
+    try JSONSerialization.data(withJSONObject: catalog).write(to: root.appending(path: "catalog.json"))
+    let model = ArchiveModel()
+    model.open(folder)
+    try await waitForSearch(model)
+    let page = SearchPage(model: model)
+    let canvas = try ZeroKitCanvasView(frame: CGRect(x: 0, y: 0, width: 890, height: 550))
+    canvas.controller = page
+    func render() throws -> RenderScene {
+        page.update(SearchFrame(model), canvas: canvas)
+        let scene = try canvas.captureHeadlessSnapshot(scaleOverride: 1).scene
+        canvas.installSceneForTesting(scene)
+        return scene
+    }
+    func key(_ code: Int, _ flags: KeyModifiers = []) {
+        let event = KeyEvent(keyCode: UInt16(code), characters: "", charactersIgnoringModifiers: "",
+                             modifiers: flags, isRepeat: false)
+        #expect(page.handleKeyDown(event))
+    }
+    let initial = try render()
+    #expect(initial.hitRegions.contains { $0.id == "query" && $0.role == .searchField })
+    #expect(initial.hitRegions.contains { $0.id == "reader" })
+    #expect(initial.hitRegions.filter { $0.id.hasPrefix("hit-") }.count < model.hits.count)
+    let point = CGPoint(x: 120, y: 240)
+    canvas.processScrollEvent(deltaX: 0, deltaY: 10, locationPt: point, isPrecise: true, phase: .began, momentumPhase: [])
+    canvas.processScrollEvent(deltaX: 0, deltaY: 80, locationPt: point, isPrecise: true, phase: .changed, momentumPhase: [])
+    canvas.processScrollEvent(deltaX: 0, deltaY: 0, locationPt: point, isPrecise: true, phase: .ended, momentumPhase: [])
+    #expect(page.results.offset > 0)
+    #expect(page.reader.offset == 0)
+    key(kVK_Tab)
+    #expect(page.focus == "submit")
+    key(kVK_Tab, .shift)
+    #expect(page.focus == "query")
+    key(kVK_Return)
+    for _ in 0..<9 { key(kVK_DownArrow) }
+    try await waitForSearch(model)
+    let moved = try render()
+    #expect(model.selected?.title == "Архив 7")
+    #expect(moved.hitRegions.contains { $0.id == page.focus && $0.isSelected })
+    #expect(page.results.offset > 0)
+    key(kVK_Return)
+    key(kVK_PageDown)
+    #expect(page.reader.offset > 0)
+    key(kVK_ANSI_F, .command)
+    #expect(page.field.isEditing)
+    let range = NSRange(location: NSNotFound, length: 0)
+    page.field.setMarkedText("文", selectedRange: NSRange(location: 1, length: 0), replacementRange: range)
+    #expect(model.request.query.isEmpty)
+    page.field.unmarkText()
+    _ = page.step(dt: 0.016, viewportPt: canvas.bounds.size, now: 0)
+    #expect(model.request.query == "文")
+    key(kVK_Escape)
+    #expect(model.request.query.isEmpty)
+    let last = try #require(model.hits.last)
+    model.select(last)
+    let loading = try render()
+    #expect(loading.hitRegions.contains { $0.label == "ЧТЕНИЕ…" })
+    try await waitForSearch(model)
+    let empty = try render()
+    #expect(empty.hitRegions.contains { $0.label == last.title && $0.value == "В ДИАЛОГЕ НЕТ СООБЩЕНИЙ" })
+    #expect(!empty.hitRegions.contains { $0.id == "reader" })
+    page.setFocus(SearchPage.rowID(last))
+    key(kVK_Return)
+    #expect(page.focus == SearchPage.rowID(last))
+    key(kVK_ANSI_F, .command)
+    canvas.insertText("Векторный дисплей", replacementRange: range)
+    #expect(model.request.query == "Векторный дисплей")
+    #expect(SearchFrame(model).hits.isEmpty)
+}
+
+/// Opt in with a synthetic archive generated by Docs/demo.py and a local CloudSearchMCP.
+@MainActor
+@Test(.enabled(if: ProcessInfo.processInfo.environment["BUNKER_DEMO_DIALOGS"] != nil))
+func metalSearchOpensDemoMatch() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let folder = URL(filePath: try #require(env["BUNKER_DEMO_DIALOGS"]))
+    let model = ArchiveModel()
+    model.open(folder)
+    try await waitForSearch(model)
+    let canvas = try ZeroKitCanvasView(frame: CGRect(x: 0, y: 0, width: 1120, height: 680))
+    let page = SearchPage(model: model)
+    canvas.controller = page
+    page.update(SearchFrame(model), canvas: canvas)
+    let initial = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
+    canvas.installSceneForTesting(initial.scene)
+    canvas.insertText("послесвечение", replacementRange: NSRange(location: NSNotFound, length: 0))
+    #expect(model.request.query == "послесвечение")
+    page.submit()
+    try await waitForSearch(model)
+    page.update(SearchFrame(model), canvas: canvas)
+    let hit = try #require(model.selected)
+    #expect(page.focus == SearchPage.rowID(hit))
+    let results = try canvas.captureHeadlessSnapshot(scaleOverride: 1).scene
+    canvas.installSceneForTesting(results)
+    let row = try #require(results.hitRegions.first { $0.label == "Прокрутка журнала" })
+    canvas.performAccessibilityPress(regionID: row.id, centerPt: row.screenCenterPt)
+    try await waitForSearch(model)
+    page.update(SearchFrame(model), canvas: canvas)
+    #expect(page.frame.number > 1)
+    #expect(page.frame.selected?.title == "Прокрутка журнала")
+    let snapshot = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
+    #expect(snapshot.scene.hitRegions.contains { $0.id == "reader" })
+    #expect(page.frame.message?.content.localizedStandardContains("послесвечение") == true)
+    if let output = env["BUNKER_DEMO_PNG"] {
+        let bitmap = NSBitmapImageRep(cgImage: snapshot.image)
+        let png = try #require(bitmap.representation(using: .png, properties: [:]))
+        try png.write(to: URL(filePath: output))
+    }
+}
+
+@Test
+func readerFindsPhraseAcrossSoftBreaks() {
+    let prefix = "🌐  Векторный дисплей\n\n"
+    let wrapped = ["🌐", "Векторный", "дисплей", "", "Векторный дис", "плей"].map { WrappedLine(text: $0) }
+    let matches = ReaderMatches(text: prefix + "Векторный дисплей", term: "векторный дисплей",
+                                offset: prefix.count, wrapped: wrapped)
+    #expect(Array(matches.lines) == [1, 2, 4, 5])
+    #expect(matches.anchor == 4)
+}
