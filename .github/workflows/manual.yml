@@ -1,0 +1,79 @@
+name: BUNKER manual
+on:
+  pull_request:
+    branches: [main]
+    paths: &inputs
+      - Docs/Runbook.md
+      - Docs/screens/**
+      - Docs/demo.py
+      - Docs/guide.json
+      - Docs/trainer.json
+      - Docs/beam.gif
+      - Docs/build.sh
+      - .github/workflows/manual.yml
+  push:
+    branches: [main]
+    paths: *inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  manual:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SoundBlaster/Operator
+          ref: 0cbf44407110ac5468ae64a991c8ed7ac5893cef
+          path: operator
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: operator
+        run: |
+          npm ci
+          npx playwright install chromium
+      - run: bash Docs/build.sh operator
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BUNKER-manual
+          path: |
+            Docs/BUNKER.pdf
+            Docs/BUNKER.html
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: manual
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          lfs: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: BUNKER-manual
+          path: Docs
+      - name: Publish through Git LFS
+        run: |
+          git lfs install --local
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Docs/BUNKER.pdf Docs/BUNKER.html
+          for file in Docs/BUNKER.pdf Docs/BUNKER.html; do
+            git show ":$file" | git lfs pointer --check --stdin
+          done
+          git diff --cached --quiet && exit 0
+          git commit -m 'Rebuild BUNKER manual'
+          git push origin HEAD:main

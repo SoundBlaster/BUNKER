@@ -21,3 +21,7 @@ raw/
 state/
 rag/
 *.local.*
+
+# Operator demo data only
+!Docs/guide.json
+!Docs/trainer.json
