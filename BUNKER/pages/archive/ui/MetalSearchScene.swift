@@ -11,6 +11,39 @@ private let wash = Ink(0.045, 0.17, 0.16, 1)
 private let base = Ink(0.015, 0.055, 0.07, 1)
 private let gold = Ink(1, 0.84, 0.5, 1)
 
+// ZeroKit trims whitespace at soft breaks. Map visible spans back to the original
+// message in order so repeated lines and multi-line phrases retain their positions.
+struct ReaderMatches {
+    var lines = IndexSet()
+    var anchor: Int?
+
+    init(text: String, term: String, offset: Int?, wrapped: [WrappedLine]) {
+        guard !term.isEmpty else { return }
+        let target = offset.flatMap { text.index(text.startIndex, offsetBy: max(0, $0), limitedBy: text.endIndex) }
+        func next(from start: String.Index) -> Range<String.Index>? {
+            text.range(of: term, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                       range: start..<text.endIndex, locale: .current)
+        }
+        var match = next(from: text.startIndex)
+        var cursor = text.startIndex
+        for (i, line) in wrapped.enumerated() {
+            guard match != nil else { break }
+            guard !line.text.isEmpty,
+                  let span = text.range(of: line.text, options: .literal, range: cursor..<text.endIndex) else { continue }
+            cursor = span.upperBound
+            while let range = match, range.lowerBound < cursor {
+                if span.overlaps(range) {
+                    lines.insert(i)
+                    if let target, range.contains(target), span.contains(target) { anchor = i }
+                }
+                if range.upperBound > cursor { break }
+                match = next(from: range.upperBound)
+            }
+        }
+        if anchor == nil { anchor = lines.first }
+    }
+}
+
 extension SearchPage {
     func buildScene(ctx: RenderContext, viewportPt: CGSize, scale: Float, isLightMode: Bool,
                     hoveredID: String?, focusedID: String?, pointerPt: CGPoint?) {
@@ -110,25 +143,32 @@ extension SearchPage {
             ctx.addRect(CGRect(x: x, y: 246, width: width, height: 1), fill: rule)
             let body = CGRect(x: x, y: 264, width: width, height: max(1, textRect.height - 119))
             if width != wrapWidth {
+                let initial = wrapWidth == 0
                 wrapWidth = width
                 lines = ctx.atlas.wrapLines(text: message.content, role: .mono, sizePt: 16, maxWidthPt: width)
-            }
-            reader.updateExtents(content: Float(lines.count * 24), viewport: Float(body.height))
-            if revealMatch {
-                revealMatch = false
-                if !frame.term.isEmpty, let index = lines.firstIndex(where: { $0.text.localizedStandardContains(frame.term) }) {
+                let matches = ReaderMatches(text: message.content, term: frame.term, offset: hit.offset, wrapped: lines)
+                matchedLines = matches.lines
+                reader.updateExtents(content: Float(lines.count * 24), viewport: Float(body.height))
+                if initial, let index = matches.anchor {
                     reader.offset = min(reader.maxOffset, Float(max(0, index - 2) * 24))
                 }
+            } else {
+                reader.updateExtents(content: Float(lines.count * 24), viewport: Float(body.height))
             }
             let start = max(0, Int(reader.offset / 24))
             for i in lines.indices.dropFirst(start).prefix(Int(body.height / 24) + 2) {
                 let line = lines[i]
-                let matched = !frame.term.isEmpty && line.text.localizedStandardContains(frame.term)
+                let matched = matchedLines.contains(i)
                 ctx.drawText(line.text, xPt: Float(x), yPt: Float(body.minY) + Float(i * 24) - reader.offset,
                              role: .mono, sizePt: 16, color: matched ? gold : light, clipPt: body)
             }
             ctx.registerHit(HitRegion(id: "reader", rectPt: textRect, role: .button, label: hit.title,
                                       value: message.content, isFocused: focus == "reader", suppressDefaultFocusRing: true))
+        } else if frame.emptyConversation, let hit = frame.selected {
+            let notice = "В ДИАЛОГЕ НЕТ СООБЩЕНИЙ"
+            label(hit.title, x, 181, 20, light, width)
+            label(notice, x, 218, 13, dim, width)
+            ctx.registerHit(HitRegion(id: "status", rectPt: textRect, role: .staticText, label: hit.title, value: notice))
         } else {
             let status = frame.error ?? (frame.pending ? "ИДЁТ ПОИСК…" : frame.count == nil ? "ОТКРОЙТЕ АРХИВ  ⌘O" :
                 frame.selected == nil ? "СОВПАДЕНИЙ НЕТ" : "ЧТЕНИЕ…")

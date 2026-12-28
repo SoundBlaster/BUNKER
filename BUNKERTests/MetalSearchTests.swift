@@ -32,7 +32,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
         items.append(["id": id, "title": title, "update_time": String(format: "2026-12-%02dT12:00:00Z", i)])
         let content = String(repeating: "Векторный дисплей \(i) и прокрутка. ", count: 90)
         let data: [String: Any] = ["conversation_id": id, "title": title,
-                                   "messages": [["message_id": id, "role": "user", "content": content]]]
+                                   "messages": i == 1 ? [] : [["message_id": id, "role": "user", "content": content]]]
         try JSONSerialization.data(withJSONObject: data).write(to: folder.appending(path: "\(id).json"))
     }
     let catalog: [String: Any] = ["projects": [String: String](), "conversations": items]
@@ -88,6 +88,18 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(model.request.query == "文")
     key(kVK_Escape)
     #expect(model.request.query.isEmpty)
+    let last = try #require(model.hits.last)
+    model.select(last)
+    let loading = try render()
+    #expect(loading.hitRegions.contains { $0.label == "ЧТЕНИЕ…" })
+    try await waitForSearch(model)
+    let empty = try render()
+    #expect(empty.hitRegions.contains { $0.label == last.title && $0.value == "В ДИАЛОГЕ НЕТ СООБЩЕНИЙ" })
+    #expect(!empty.hitRegions.contains { $0.id == "reader" })
+    page.setFocus(SearchPage.rowID(last))
+    key(kVK_Return)
+    #expect(page.focus == SearchPage.rowID(last))
+    key(kVK_ANSI_F, .command)
     canvas.insertText("Векторный дисплей", replacementRange: range)
     #expect(model.request.query == "Векторный дисплей")
     #expect(SearchFrame(model).hits.isEmpty)
@@ -131,4 +143,14 @@ func metalSearchOpensDemoMatch() async throws {
         let png = try #require(bitmap.representation(using: .png, properties: [:]))
         try png.write(to: URL(filePath: output))
     }
+}
+
+@Test
+func readerFindsPhraseAcrossSoftBreaks() {
+    let prefix = "🌐  Векторный дисплей\n\n"
+    let wrapped = ["🌐", "Векторный", "дисплей", "", "Векторный дис", "плей"].map { WrappedLine(text: $0) }
+    let matches = ReaderMatches(text: prefix + "Векторный дисплей", term: "векторный дисплей",
+                                offset: prefix.count, wrapped: wrapped)
+    #expect(Array(matches.lines) == [1, 2, 4, 5])
+    #expect(matches.anchor == 4)
 }

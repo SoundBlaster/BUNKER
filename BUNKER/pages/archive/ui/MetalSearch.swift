@@ -31,6 +31,7 @@ struct SearchFrame {
     let pending: Bool
     let error: String?
     let message: Transcript.Message?
+    let emptyConversation: Bool
     let number: Int
     let total: Int
     let readingID: UUID
@@ -46,6 +47,7 @@ struct SearchFrame {
         readingID = model.readingID
         let messages = model.transcript?.messages ?? []
         let index = model.plan.flatMap { plan in plan.anchor.map { plan.blocks[$0].index } } ?? 0
+        emptyConversation = selected != nil && model.transcript?.messages.isEmpty == true
         number = index + 1
         total = messages.count
         message = selected != nil && messages.indices.contains(index) ? messages[index] : nil
@@ -70,7 +72,7 @@ final class SearchPage: ZeroKitPageController {
     var lines = [WrappedLine]()
     var wrapWidth: CGFloat = 0
     var revealSelection = true
-    var revealMatch = true
+    var matchedLines = IndexSet()
     private var scrollingReader = false
     private var submitted: Request?
     static let rowHeight: CGFloat = 62
@@ -95,7 +97,7 @@ final class SearchPage: ZeroKitPageController {
             wrapWidth = 0
             lines.removeAll(keepingCapacity: true)
             reader = ScrollAxisState()
-            revealMatch = true
+            matchedLines.removeAll()
         }
         if frame.selected?.id != next.selected?.id {
             revealSelection = true
@@ -184,7 +186,7 @@ final class SearchPage: ZeroKitPageController {
             if focus.hasPrefix("hit-") {
                 if let hit = frame.hits.first(where: { Self.rowID($0) == focus }), hit.id != model.selected?.id {
                     model.select(hit)
-                } else { setFocus("reader") }
+                } else if frame.message != nil { setFocus("reader") }
             } else if focus == "query" { submit() }
             else { handleAction(id: focus, pointPt: .zero, modifiers: [], clickCount: 1) }
         case kVK_UpArrow, kVK_DownArrow:
