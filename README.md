@@ -77,9 +77,11 @@
 - SiloUI рисует шапку, заголовки панелей, кнопку поиска, переключатель режимов, рамки и счётчики трёх меню фильтров, а также контур инспектора через `SiloZeroKit` (Metal). Аргумент запуска `--canvas` или отсутствие устройства Metal переключает эти сцены на `SiloCanvas`. Яркую точку луча рисует Canvas. Разделительные полосы и системные меню остаются в SwiftUI. События переключателя проходят через `SiloInteractionLayer`. За одноразовый проход луча по рамке отвечает `SiloPhosphor`. Короткие проходы при смене фокуса и выделения рисует SwiftUI Canvas.
 - `Resources/AppIcon.icon` — редактируемая иконка Icon Composer.
 
+[План перехода на единую поверхность Metal](Docs/MetalMigration.md)
+
 ## Сборка и тесты
 
-Нужен Xcode с поддержкой Swift 6.2 и формата Icon Composer. Проект ожидает соседний checkout `../SiloUI` с пакетами `SiloCore`, `SiloComponents`, `SiloCanvas`, `SiloZeroKit` с поддержкой macOS, `SiloPhosphor` и `SiloInteraction`. Для меню фильтров нужен SiloUI с коммитом `81b2785` или совместимая версия. Сам ChatGPTDialogs поставляет внешний исполняемый файл и архив. Его исходники для сборки BUNKER не требуются.
+Нужен Xcode с поддержкой Swift 6.2 и формата Icon Composer. Проект ожидает соседний checkout `../SiloUI` с пакетами `SiloCore`, `SiloComponents`, `SiloCanvas`, `SiloZeroKit` с поддержкой macOS, `SiloPhosphor` и `SiloInteraction`. Для воспроизводимой сборки используйте [SiloUI `7a5e0aa`](https://github.com/SoundBlaster/SiloUI/commit/7a5e0aa8d7c7666db1e2469a4815a6dc5d147ea9) с ZeroKit 1.3.0, как в CI. Сам ChatGPTDialogs поставляет внешний исполняемый файл и архив. Его исходники для сборки BUNKER не требуются.
 
 Откройте `BUNKER.xcodeproj` и выберите схему `BUNKER` для My Mac. Проект хранится в Git. После изменения `project.yml` его можно обновить через `xcodegen generate`.
 
