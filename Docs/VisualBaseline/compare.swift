@@ -42,7 +42,7 @@ func error(_ a: [UInt8], _ b: [UInt8], x: Range<Int>, y: Range<Int>) -> Double {
 }
 
 guard CommandLine.arguments.count == 2 else { fatalError("Pass the BUNKER_DEMO_PNG output prefix") }
-for scene in ["recent", "inspector", "next", "empty", "index"] {
+for scene in ["recent", "inspector", "next", "empty", "index", "keys"] {
     let original = pixels(URL(filePath: "Docs/screens/\(scene).png"))
     let candidate = pixels(URL(filePath: "\(CommandLine.arguments[1]).\(scene).png"))
     let split = scene != "inspector" ? 414 : 298
@@ -54,6 +54,9 @@ for scene in ["recent", "inspector", "next", "empty", "index"] {
         // Limit the notice measurement to the centre, excluding blank space.
         regions = [("toolbar", 14..<1126, 0..<165), ("notice", 310..<830, 350..<530),
                    ("footer", 14..<1126, 714..<764)]
+    }
+    if scene == "keys" {
+        regions = [("guide", 162..<978, 125..<639)]
     }
     for (name, x, y) in regions {
         let value = error(original, candidate, x: x, y: y)

@@ -12,6 +12,43 @@ extension ArchiveNavigation {
     }
 }
 
+enum KeyboardGuide {
+    static let left = [
+        ("", "НАВИГАЦИЯ"),
+        ("Tab  ⇧Tab", "Между панелями"),
+        ("↵", "Поиск → список → текст"),
+        ("Esc", "Назад, в поиске — очистить"),
+        ("⌘F   /", "К строке поиска"),
+        ("← →   H L", "Назад и вперёд"),
+        ("", "ПОИСК И ФИЛЬТРЫ"),
+        ("⌘1 ⌘2 ⌘3", "Точный, по смыслу, гибридный"),
+        ("⌘K", "К фильтрам и обратно"),
+        ("← →   ↵", "Выбрать и открыть фильтр"),
+        ("↑ ↓   ↵", "Выбрать пункт и применить"),
+        ("⌘0", "Сбросить фильтры"),
+        ("", "ИНСПЕКТОР"),
+        ("⌘I   ⇧⌘F", "Вкл./выкл. или поиск в беседе"),
+        ("↑ ↓   ↵", "Выбрать и перейти к реплике"),
+        ("⇧⌘C  Esc", "Цитата или закрытие панели"),
+    ]
+    static let right = [
+        ("", "СПИСОК И ПЕРЕПИСКА"),
+        ("↑ ↓   K J", "По диалогам или строкам"),
+        ("⌥↑ ⌥↓", "По сообщениям"),
+        ("PgUp PgDn", "По страницам"),
+        ("Space ⇧Space", "На страницу вниз и вверх"),
+        ("Home End", "Начало и конец"),
+        ("G   ⇧G", "Начало и конец без Fn"),
+        ("[   ]", "Сменить диалог при чтении"),
+        ("N   ⇧N", "По фрагментам вперёд и назад"),
+        ("⌘G   ⇧⌘G", "По совпадениям в панели"),
+        ("⌘↵", "Оригинал в ChatGPT"),
+        ("⌥↓", "Из инспектора к строке следом"),
+        ("", "АРХИВ"),
+        ("⌘O   ⌘R", "Выбор папки и обновление"),
+    ]
+}
+
 struct KeyboardHelp: View {
     let close: () -> Void
 
@@ -29,39 +66,19 @@ struct KeyboardHelp: View {
                 .padding(.horizontal, 18).frame(height: 40).background(Panel.mint)
                 HStack(alignment: .top, spacing: 26) {
                     VStack(alignment: .leading, spacing: 9) {
-                        heading("НАВИГАЦИЯ")
-                        line("Tab  ⇧Tab", "Между панелями")
-                        line("↵", "Поиск → список → текст")
-                        line("Esc", "Назад, в поиске — очистить")
-                        line("⌘F   /", "К строке поиска")
-                        line("← →   H L", "Назад и вперёд")
-                        heading("ПОИСК И ФИЛЬТРЫ")
-                        line("⌘1 ⌘2 ⌘3", "Точный, по смыслу, гибридный")
-                        line("⌘K", "К фильтрам и обратно")
-                        line("← →   ↵", "Выбрать и открыть фильтр")
-                        line("↑ ↓   ↵", "Выбрать пункт и применить")
-                        line("⌘0", "Сбросить фильтры")
-                        heading("ИНСПЕКТОР")
-                        line("⌘I   ⇧⌘F", "Вкл./выкл. или поиск в беседе")
-                        line("↑ ↓   ↵", "Выбрать и перейти к реплике")
-                        line("⇧⌘C  Esc", "Цитата или закрытие панели")
+                        ForEach(KeyboardGuide.left.indices, id: \.self) { index in
+                            let row = KeyboardGuide.left[index]
+                            if row.0.isEmpty { heading(row.1) }
+                            else { line(row.0, row.1) }
+                        }
                     }
                     Divider().overlay(Panel.rule)
                     VStack(alignment: .leading, spacing: 9) {
-                        heading("СПИСОК И ПЕРЕПИСКА")
-                        line("↑ ↓   K J", "По диалогам или строкам")
-                        line("⌥↑ ⌥↓", "По сообщениям")
-                        line("PgUp PgDn", "По страницам")
-                        line("Space ⇧Space", "На страницу вниз и вверх")
-                        line("Home End", "Начало и конец")
-                        line("G   ⇧G", "Начало и конец без Fn")
-                        line("[   ]", "Сменить диалог при чтении")
-                        line("N   ⇧N", "По фрагментам вперёд и назад")
-                        line("⌘G   ⇧⌘G", "По совпадениям в панели")
-                        line("⌘↵", "Оригинал в ChatGPT")
-                        line("⌥↓", "Из инспектора к строке следом")
-                        heading("АРХИВ")
-                        line("⌘O   ⌘R", "Выбор папки и обновление")
+                        ForEach(KeyboardGuide.right.indices, id: \.self) { index in
+                            let row = KeyboardGuide.right[index]
+                            if row.0.isEmpty { heading(row.1) }
+                            else { line(row.0, row.1) }
+                        }
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
