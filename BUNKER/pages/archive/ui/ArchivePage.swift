@@ -167,7 +167,8 @@ struct ArchivePage: View {
             GeometryReader { proxy in
                 let columns = ArchiveColumns(width: proxy.size.width, inspecting: navigation.inspectorOpen)
                 HStack(spacing: ArchiveColumns.gap) {
-                    Results(hits: model.hits, selected: model.selected?.id, term: model.displayed.term, select: { hit in
+                    Results(hits: model.hits, selected: model.selected?.id, paneFocused: navigation.pane == .results,
+                            term: model.displayed.term, select: { hit in
                         navigation.focus(.results)
                         model.select(hit)
                     }, visibleRows: $visibleRows)
@@ -198,7 +199,7 @@ struct ArchivePage: View {
                         ZStack {
                             if let inspector, inspector.hit.id == model.transcript?.conversationId {
                                 Inspector(state: inspector, focus: $focused, pane: .inspector,
-                                          close: toggleInspector, visit: visit)
+                                          paneFocused: navigation.pane == .inspector, close: toggleInspector, visit: visit)
                                     .id(inspector.hit.id)
                             } else {
                                 ProgressView()

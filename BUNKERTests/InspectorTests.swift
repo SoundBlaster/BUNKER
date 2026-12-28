@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import DialogSearch
+import SwiftUI
 import Testing
 @testable import BUNKER
 
@@ -248,4 +249,31 @@ func inspectorLightFollowsTheBeamAroundEveryCorner(size: CGSize) throws {
     #expect(effects.resolved(reduceMotion: false, highContrast: false) == effects)
     let off = DisplayEffects(glow: 0, lines: 0, beam: false)
     #expect(off.resolved(reduceMotion: false, highContrast: false) == off)
+}
+
+
+@MainActor
+@Test(arguments: [true, false])
+func beamHasVisibleMovingCoreAndStops(stripe: Bool) throws {
+    func pixels(_ progress: Double) throws -> Set<Int> {
+        let view = BeamHighlight.Trace(progress: progress, color: .green, stripe: stripe, glow: 0)
+            .frame(width: stripe ? 3 : 160, height: 60).background(Color.black)
+        let image = try #require(ImageRenderer(content: view).cgImage)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        var core = Set<Int>()
+        for y in 0..<image.height {
+            for x in 0..<image.width {
+                if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                   color.redComponent > 0.8 {
+                    core.insert(y * image.width + x)
+                }
+            }
+        }
+        return core
+    }
+    let early = try pixels(0.2)
+    let late = try pixels(0.65)
+    #expect(!early.isEmpty && !late.isEmpty)
+    #expect(early.isDisjoint(with: late))
+    #expect(try pixels(1).isEmpty)
 }

@@ -84,14 +84,14 @@ struct ModeStrip: View {
                 if cursor == nil, focus == nil, let lastActivation,
                    let target = layout.targets.first(where: { $0.id == lastActivation.rawValue }) {
                     Color.clear.frame(width: target.frame.width, height: target.frame.height)
-                        .beamHighlight(true, color: Panel.amber, duration: 0.24).id(lastActivation)
+                        .beamHighlight(true, color: Panel.amber, duration: 0.4).id(lastActivation)
                         .position(x: target.frame.midX, y: target.frame.midY)
                         .allowsHitTesting(false)
                 }
                 if let id = cursor?.rawValue ?? focus, let target = layout.targets.first(where: { $0.id == id }) {
                     Rectangle().strokeBorder(Panel.amber, lineWidth: 2)
                         .frame(width: target.frame.width, height: target.frame.height)
-                        .beamHighlight(true, color: Panel.amber, duration: 0.24).id(id)
+                        .beamHighlight(true, color: Panel.amber, duration: 0.4).id(id)
                         .position(x: target.frame.midX, y: target.frame.midY)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
