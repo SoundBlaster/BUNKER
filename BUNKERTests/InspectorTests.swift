@@ -256,7 +256,13 @@ func inspectorLightFollowsTheBeamAroundEveryCorner(size: CGSize) throws {
 @Test(arguments: [true, false])
 func beamHasVisibleMovingCoreAndStops(stripe: Bool) throws {
     func pixels(_ progress: Double) throws -> Set<Int> {
-        let view = BeamHighlight.Trace(progress: progress, color: .green, stripe: stripe, glow: 0)
+        let view = Group {
+            if stripe {
+                StripePass(color: .green, progress: progress, glow: 0)
+            } else {
+                BeamHighlight.Trace(progress: progress, color: .green, glow: 0)
+            }
+        }
             .frame(width: stripe ? 3 : 160, height: 60).background(Color.black)
         let image = try #require(ImageRenderer(content: view).cgImage)
         let bitmap = NSBitmapImageRep(cgImage: image)
@@ -276,4 +282,10 @@ func beamHasVisibleMovingCoreAndStops(stripe: Bool) throws {
     #expect(!early.isEmpty && !late.isEmpty)
     #expect(early.isDisjoint(with: late))
     #expect(try pixels(1).isEmpty)
+}
+
+@Test func stripePaceIsBoundedForShortAndTallRows() {
+    #expect(StripePass.duration(height: 28) == 0.14)
+    #expect(StripePass.duration(height: 76) == 0.2)
+    #expect(StripePass.duration(height: 500) == 0.24)
 }
