@@ -64,7 +64,7 @@ struct ArchivePage: View {
                 .focused($focused, equals: .filters)
                 .disabled(model.inventory == nil)
                 .padding(.bottom, 14)
-            workspace
+            workspace.progressViewStyle(BeamActivityStyle())
             status
             Rail()
         }
@@ -151,7 +151,7 @@ struct ArchivePage: View {
 
     @ViewBuilder private var workspace: some View {
         if model.loading {
-            ProgressView { Text("Открываю каталог…").terminalLabel(14) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            ProgressView("Открываю каталог…").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let error = model.error {
             VStack {
                 Spacer()
@@ -177,7 +177,7 @@ struct ArchivePage: View {
             }.frame(maxWidth: .infinity)
         } else if model.hits.isEmpty {
             if model.searching {
-                ProgressView { Text("Ищу…").terminalLabel(14) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView("Ищу…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Notice(title: "Диалоги не найдены", detail: "Попробуйте другую фразу или измените фильтры.")
             }
@@ -205,7 +205,7 @@ struct ArchivePage: View {
                         } else if let error = model.readError {
                             Notice(title: "Переписка недоступна", detail: error)
                         } else {
-                            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                            ProgressView("Открываю диалог…").frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }
                     .frame(width: columns.reader)
@@ -220,7 +220,7 @@ struct ArchivePage: View {
                                           paneFocused: navigation.pane == .inspector, close: toggleInspector, visit: visit)
                                     .id(inspector.hit.id)
                             } else {
-                                ProgressView()
+                                ProgressView("Инспектор…")
                             }
                         }
                         .frame(width: columns.inspector)

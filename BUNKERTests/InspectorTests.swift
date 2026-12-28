@@ -289,3 +289,16 @@ func beamHasVisibleMovingCoreAndStops(stripe: Bool) throws {
     #expect(StripePass.duration(height: 76) == 0.2)
     #expect(StripePass.duration(height: 500) == 0.24)
 }
+
+@MainActor
+@Test func activityBeamMovesClockwiseAndWrapsWithoutJumping() {
+    let box = CGRect(x: 6, y: 6, width: 24, height: 24)
+    let corners = [CGPoint(x: 6, y: 6), CGPoint(x: 30, y: 6),
+                   CGPoint(x: 30, y: 30), CGPoint(x: 6, y: 30)]
+    for step in 0...96 {
+        let point = ActivityBeam.Orbit.point(Double(step) / 96, in: box)
+        if step.isMultiple(of: 24) { #expect(point == corners[(step / 24) % 4]) }
+        let previous = ActivityBeam.Orbit.point(Double(step - 1) / 96, in: box)
+        #expect(abs(hypot(point.x - previous.x, point.y - previous.y) - 1) < 0.0001)
+    }
+}
