@@ -143,6 +143,7 @@ extension SearchPage {
     func closeInspector() {
         localTask?.cancel()
         inspector = nil
+        previews = InspectorPreviews()
         local.endEditing()
         local.syncExternalText("")
         inspection = ScrollAxisState()
@@ -232,5 +233,74 @@ extension SearchPage {
         guard let text, !text.isEmpty else { return false }
         NSPasteboard.general.clearContents()
         return NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
+/// Measure just the viewport and the keyboard destination. A long transcript
+/// must not require shaping all its excerpts when opening the inspector.
+@MainActor
+final class InspectorPreviews {
+    static let fontSize: CGFloat = 12.8
+
+    struct Row {
+        let text: String
+        let lines: [String]
+        var height: Float { Float(41 + max(1, lines.count) * 18) }
+    }
+
+    private weak var owner: ConversationInspector?
+    private var term = ""
+    private var width: CGFloat = 0
+    private var count = 0
+    private(set) var layout = VirtualListLayout()
+    private(set) var rows = [Int: Row]()
+
+    func prepare(_ inspector: ConversationInspector, zone: CGRect, ctx: RenderContext,
+                 axis: inout ScrollAxisState, reveal: inout Bool) -> Range<Int> {
+        let total = inspector.count + (inspector.following == nil ? 0 : 1)
+        let height = Float(zone.height)
+        let target = inspector.showingNext ? inspector.count : inspector.cursor
+        if owner !== inspector || width != zone.width || term != inspector.term || count != total {
+            owner = inspector
+            width = zone.width
+            count = total
+            term = inspector.term
+            rows.removeAll()
+            layout.rebuild(heights: Array(repeating: 95, count: total))
+            reveal = true
+        }
+        var offset = min(max(0, axis.offset), max(0, layout.totalHeight - height))
+        func measure(_ i: Int) {
+            guard rows[i] == nil else { return }
+            let following = i == inspector.count
+            guard let location = following ? inspector.following : inspector.location(at: i) else { return }
+            let text = inspector.transcript.excerpt(at: location)?.text ?? ""
+            let wrapped = ctx.atlas.wrapLines(text: text, role: .mono, sizePt: Self.fontSize, maxWidthPt: max(1, width - 31))
+            let limit = following ? 6 : 3
+            var lines = wrapped.prefix(limit).map(\.text)
+            if wrapped.count > limit { lines[limit - 1] = String(lines[limit - 1].dropLast()) + "…" }
+            let row = Row(text: text, lines: lines)
+            rows[i] = row
+            layout.updateHeightPreservingAnchor(at: i, to: row.height, scrollOffsetY: &offset,
+                                                viewportHeight: height, pinBottomThresholdPt: -1)
+        }
+        if reveal && !inspector.searching && (0..<total).contains(target) {
+            measure(target)
+            let top = layout.topY(for: target)
+            offset = min(top, max(offset, top + (rows[target]?.height ?? 0) - height))
+            reveal = false
+        }
+        // Heights may shrink, bringing more rows into view at either end.
+        var visible = 0..<0
+        repeat {
+            offset = min(max(0, offset), max(0, layout.totalHeight - height))
+            let range = layout.visibleRange(scrollOffsetY: offset, viewportHeight: height, overscan: 0)
+            if range == visible { break }
+            visible = range
+            for index in range { measure(index) }
+        } while true
+        axis.updateExtents(content: layout.totalHeight, viewport: height)
+        axis.offset = offset
+        return visible
     }
 }

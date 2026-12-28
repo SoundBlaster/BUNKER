@@ -137,6 +137,13 @@ extension SearchPage {
         tool("open", "folder", "Выбрать архив", right - 67, 9)
         tool("reload", "arrow.clockwise", "Обновить архив", right - 32, 9)
         for y in [CGFloat(48), h - 13] {
+            if frame.effects.glow > 0 {
+                // Local falloff along the rails keeps body text crisp.
+                for spread in [CGFloat(8), 5, 2] {
+                    let halo = Ink(mint.x, mint.y, mint.z, Float(frame.effects.glow) * 0.018)
+                    ctx.addRect(CGRect(x: 15, y: y - spread, width: w - 30, height: 3 + 2 * spread), fill: halo)
+                }
+            }
             ctx.addRect(CGRect(x: 15, y: y, width: w - 30, height: 3), fill: mint)
         }
         let query = CGRect(x: 15, y: 66, width: w - 176, height: 46)
@@ -349,25 +356,17 @@ extension SearchPage {
             tool("previous", "chevron.up", "Предыдущее", input.maxX - 64, 291)
             tool("next", "chevron.down", "Следующее", input.maxX - 32, 291)
             let zone = CGRect(x: box.minX + 1, y: 323, width: box.width - 2, height: max(1, box.height - 178))
-            let stride: Float = 96
-            let followExtra: Float = inspector.following == nil ? 0 : 54
-            let previewCount = inspector.count + (inspector.following == nil ? 0 : 1)
-            inspection.updateExtents(content: Float(previewCount) * stride + followExtra, viewport: Float(zone.height))
-            if revealInspector && !inspector.searching {
-                let top = Float(inspector.showingNext ? inspector.count : inspector.cursor) * stride
-                inspection.offset = max(0, min(top, max(inspection.offset, top + stride + (inspector.showingNext ? followExtra : 0) - inspection.viewportExtent)))
-                revealInspector = false
-            }
+            let visible = previews.prepare(inspector, zone: zone, ctx: ctx, axis: &inspection, reveal: &revealInspector)
             if inspector.count == 0 {
                 label(inspector.searching ? "ПОИСК…" : "СОВПАДЕНИЙ НЕТ", zone.minX + 12, zone.minY + 12, 14, dim)
             }
-            let first = min(max(0, previewCount - 1), max(0, Int(inspection.offset / stride)))
-            for i in first..<max(first, min(previewCount, first + Int(Float(zone.height) / stride) + 2)) {
+            for i in visible {
+                guard let preview = previews.rows[i] else { continue }
                 let following = i == inspector.count
                 guard let loc = following ? inspector.following : inspector.location(at: i) else { continue }
                 let msg = inspector.transcript.messages[loc.message]
-                let y = zone.minY + CGFloat(Float(i) * stride - inspection.offset)
-                let row = CGRect(x: zone.minX, y: y, width: zone.width, height: CGFloat(stride + (following ? followExtra : 0)))
+                let y = zone.minY + CGFloat(previews.layout.topY(for: i) - inspection.offset)
+                let row = CGRect(x: zone.minX, y: y, width: zone.width, height: CGFloat(preview.height))
                 let hit = row.intersection(zone)
                 guard !hit.isEmpty else { continue }
                 let id = following ? "following" : "inspect-\(i)"
@@ -377,25 +376,20 @@ extension SearchPage {
                     ctx.addRect(CGRect(x: row.minX, y: y, width: 3, height: row.height), fill: focus == id ? gold : mint, clipPt: zone)
                     if focus == id { trace(ctx, CGRect(x: row.minX, y: y, width: 3, height: row.height), stripe: zone) }
                 }
-                let start = loc.range.map { msg.content.index($0.lowerBound, offsetBy: -24, limitedBy: msg.content.startIndex) ?? msg.content.startIndex } ?? msg.content.startIndex
-                let preview = (start == msg.content.startIndex ? "" : "… ") + String(msg.content[start...].prefix(180)).replacingOccurrences(of: "\n", with: " ")
                 label(String(format: "%03d", loc.message + 1) + "  " + Panel.role(msg.role).uppercased(),
-                      row.minX + 13, y + 10, 13, msg.role == "user" ? mint : blue, row.width - 128, clip: zone)
+                      row.minX + 13, y + 10, 12, msg.role == "user" ? mint : blue, row.width - 128, clip: zone)
                 if following { label("СЛЕДОМ ↘", row.maxX - 85, y + 10, 12, dim, clip: zone) }
                 else if let time = msg.createTime {
                     let stamp = Date(timeIntervalSince1970: time).formatted(.dateTime.day().month(.twoDigits)
                         .hour().minute().locale(Locale(identifier: "ru_RU")))
                     label(stamp, row.maxX - 104, y + 10, 12, dim, 96, clip: zone)
                 }
-                let lines = ctx.atlas.wrapLines(text: preview, role: .mono, sizePt: 13, maxWidthPt: row.width - 31)
-                let limit = following ? 6 : 3
-                for (j, line) in lines.prefix(limit).enumerated() {
-                    let text = j == limit - 1 && lines.count > limit ? String(line.text.dropLast()) + "…" : line.text
-                    marked(text, at: row.minX + 13, y: y + 32 + CGFloat(j * 18), size: 13,
+                for (j, text) in preview.lines.enumerated() {
+                    marked(text, at: row.minX + 13, y: y + 31 + CGFloat(j * 18), size: InspectorPreviews.fontSize,
                            width: row.width - 31, clip: zone, term: inspector.term, ink: selected ? light : bodyInk)
                 }
                 ctx.addRect(CGRect(x: row.minX, y: row.maxY - 1, width: row.width, height: 1), fill: rule, clipPt: zone)
-                ctx.registerHit(HitRegion(id: id, rectPt: hit, role: .button, label: preview,
+                ctx.registerHit(HitRegion(id: id, rectPt: hit, role: .button, label: preview.text,
                                           isSelected: selected, isFocused: focus == id, focusGroupID: following ? nil : "matches"))
             }
             if inspection.maxOffset > 0 {
@@ -417,10 +411,10 @@ extension SearchPage {
         label("■  CHATGPTDIALOGS", 15, h - 40, 12, mint)
         label(frame.elapsed.map { "\($0) МС" } ?? "ЛОКАЛЬНЫЙ АРХИВ", 152, h - 40, 12, dim)
         let hints: String
-        if focus == "find" || focus.hasPrefix("inspect-") || ["quote", "previous", "next"].contains(focus) {
+        if focus == "find" || focus.hasPrefix("inspect-") || ["following", "quote", "previous", "next"].contains(focus) {
             hints = "ИНСПЕКТОР   ↑↓ ВЫБОР   ↵ ПЕРЕЙТИ   ⇧⌘C ЦИТАТА   ESC ЗАКРЫТЬ"
         } else if focus == "reader" {
-            hints = "ПЕРЕПИСКА   ↑↓ ПРОКРУТКА   ⌘I ИНСПЕКТОР   ⇧⌘F В БЕСЕДЕ"
+            hints = "ТЕКСТ   ↑↓ СТРОКИ   N ФРАГМЕНТ   ⌘I ИНСПЕКТОР   ⇧⌘F В БЕСЕДЕ"
         } else if focus == "query" {
             hints = "ПОИСК   ↵ СПИСОК   ⌘K ФИЛЬТРЫ   ⌘1–3 РЕЖИМ   ESC ОЧИСТИТЬ"
         } else {

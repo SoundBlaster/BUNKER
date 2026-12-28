@@ -119,6 +119,7 @@ final class SearchPage: ZeroKitPageController {
     var book = MetalTranscript()
     var inspector: ConversationInspector?
     var inspection = ScrollAxisState()
+    var previews = InspectorPreviews()
     var inspectorRect = CGRect.zero
     var localTask: Task<Void, Never>?
     let local = ZeroKitTextFieldController(regionID: "find", placeholder: "В ЭТОЙ БЕСЕДЕ",
