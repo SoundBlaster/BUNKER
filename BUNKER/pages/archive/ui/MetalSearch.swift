@@ -23,6 +23,8 @@ struct MetalSearch: View {
 }
 
 struct SearchFrame {
+    let request: Request
+    let dropdowns: [(FilterMenuKind, String, Bool)]
     let hits: [Hit]
     let selected: Hit?
     let query: String
@@ -39,6 +41,12 @@ struct SearchFrame {
     let readingID: UUID
 
     @MainActor init(_ model: ArchiveModel) {
+        request = model.request
+        dropdowns = [FilterMenuKind.project, .role, .period].map { kind in
+            let state = kind.selection(in: model)
+            let i = state.selected ?? 0
+            return (kind, state.options[i], i != 0)
+        }
         query = model.request.query
         term = model.displayed.term
         pending = model.loading || model.searching || model.request != model.displayed && model.inventory != nil
@@ -67,7 +75,11 @@ final class SearchPage: ZeroKitPageController {
     var reload: () -> Void = {}
     let field = ZeroKitTextFieldController(regionID: "query", placeholder: "ПОИСК ПО АРХИВУ",
                                           fontSizePt: 17, fontRole: .monoMedium, maxLength: 256)
-    var textInputDelegate: ZeroKitTextInputDelegate? { local.isEditing ? local : field.isEditing ? field : nil }
+    let filters = MetalFilters()
+    var textInputDelegate: ZeroKitTextInputDelegate? {
+        if filters.input.isEditing { return filters.input }
+        return local.isEditing ? local : field.isEditing ? field : nil
+    }
     private(set) var focus = "query"
     var results = ScrollAxisState()
     var reader = ScrollAxisState()
@@ -91,6 +103,11 @@ final class SearchPage: ZeroKitPageController {
         self.model = model
         frame = SearchFrame(model)
         field.syncExternalText(frame.query)
+        filters.input.onTextChanged = { [weak self] value in self?.filters.search(value) }
+        filters.input.onSubmit = { [weak self] _ in
+            guard let self, let index = filters.picker.highlighted else { return }
+            closeFilter(accept: index)
+        }
         field.onTextChanged = { [weak self] value in
             guard let self, !field.hasMarkedText() else { return }
             model.request.query = value
@@ -113,6 +130,8 @@ final class SearchPage: ZeroKitPageController {
         field.canvasView = canvas
         if !field.hasMarkedText(), field.text != next.query { field.syncExternalText(next.query) }
         local.canvasView = canvas
+        filters.input.canvasView = canvas
+        if next.count == nil, filters.kind != nil { closeFilter(); setFocus("query") }
         if initial || next.readingID != frame.readingID || next.message?.messageId != frame.message?.messageId {
             if let id = frame.selected?.id, let position = book.current {
                 bookmarks[id] = (frame.term, position)
@@ -156,6 +175,7 @@ final class SearchPage: ZeroKitPageController {
 
     func setFocus(_ id: String) {
         focus = id
+        if id == "project-search" { filters.input.beginEditing() } else { filters.input.endEditing() }
         if id == "query" { field.beginEditing() } else { field.endEditing() }
         if id == "find" { local.beginEditing() } else { local.endEditing() }
         canvas?.setKeyboardFocus(to: id)
@@ -173,6 +193,7 @@ final class SearchPage: ZeroKitPageController {
     }
 
     func handleAction(id: String, pointPt: CGPoint, modifiers: KeyModifiers, clickCount: Int) {
+        if filterAction(id) { return }
         switch id {
         case "open": choose()
         case "reload": reload()
@@ -192,6 +213,11 @@ final class SearchPage: ZeroKitPageController {
     }
 
     func handlePointerDown(pointPt: CGPoint, clickCount: Int, modifiers: KeyModifiers) -> Bool {
+        if let kind = filters.kind {
+            guard kind == .project, filters.input.textFieldRectPt?.contains(pointPt) == true else { return false }
+            filters.input.handleMouseDown(at: pointPt, clickCount: clickCount, extendSelection: modifiers.contains(.shift))
+            return true
+        }
         if inspector != nil, local.textFieldRectPt?.contains(pointPt) == true {
             setFocus("find")
             local.handleMouseDown(at: pointPt, clickCount: clickCount, extendSelection: modifiers.contains(.shift))
@@ -210,23 +236,51 @@ final class SearchPage: ZeroKitPageController {
     }
 
     func handlePointerDrag(pointPt: CGPoint) {
+        if filters.input.isEditing { filters.input.handleMouseDragged(to: pointPt); return }
         if book.selection.isDragging, let atlas = book.atlas {
             book.selection.updateDrag(at: pointPt, atlas: atlas)
         } else if local.isEditing { local.handleMouseDragged(to: pointPt) }
         else { field.handleMouseDragged(to: pointPt) }
     }
     func handlePointerUp(pointPt: CGPoint) {
+        filters.input.handleMouseUp()
         book.selection.endDrag()
         local.handleMouseUp()
         field.handleMouseUp()
     }
     func isWindowDragRegion(pointPt: CGPoint) -> Bool { pointPt.y < 46 }
 
+    func tab(backward: Bool) -> Bool {
+        guard let scene = canvas?.lastScene else { return false }
+        // Offscreen rows have no hit region. Keep the group's slot stable when
+        // scrolling hides the previously focused row, including reverse traversal.
+        let stops = FocusCoordinator.tabStops(in: scene, currentID: focus)
+        let group = focus.hasPrefix("hit-") ? "results" : focus.hasPrefix("inspect-") ? "matches" : nil
+        let current = group.flatMap { name in stops.first { $0.focusGroupID == name }?.id } ?? focus
+        guard let id = FocusCoordinator.nextTabFocus(in: scene, currentID: current, backward: backward) else { return false }
+        if id.hasPrefix("hit-"), let selected = frame.selected {
+            revealSelection = true
+            setFocus(Self.rowID(selected))
+        } else if id.hasPrefix("inspect-"), let inspector {
+            revealInspector = true
+            setFocus("inspect-\(inspector.cursor)")
+        } else { setFocus(id) }
+        return true
+    }
+
     func handleKeyDown(_ event: KeyEvent) -> Bool {
         let code = Int(event.keyCode)
-        if field.hasMarkedText() || local.hasMarkedText() { return false }
+        if field.hasMarkedText() || local.hasMarkedText() || filters.input.hasMarkedText() { return false }
         if event.modifiers.contains(.command) {
+            if filters.kind != nil {
+                guard [kVK_ANSI_K, kVK_ANSI_F, kVK_ANSI_I, kVK_ANSI_R, kVK_ANSI_O].contains(code) else { return false }
+                closeFilter()
+                if code == kVK_ANSI_K { return true }
+            }
             switch code {
+            case kVK_ANSI_K:
+                guard model.inventory != nil else { return false }
+                setFocus(filterIDs.contains(focus) ? "query" : "project")
             case kVK_ANSI_I: toggleInspector()
             case kVK_ANSI_F where event.modifiers.contains(.shift): toggleInspector(find: true)
             case kVK_ANSI_C where event.modifiers.contains(.shift): return copyText(inspector?.quote)
@@ -237,6 +291,14 @@ final class SearchPage: ZeroKitPageController {
             default: return false
             }
             return true
+        }
+        if filters.kind != nil { return menuKey(event) }
+        if filterIDs.contains(focus) {
+            switch code {
+            case kVK_RightArrow, kVK_LeftArrow: moveFilter(code == kVK_RightArrow ? 1 : -1); return true
+            case kVK_UpArrow, kVK_DownArrow: return filterAction(focus)
+            default: break
+            }
         }
         if let inspector, focus == "find" || focus.hasPrefix("inspect-") {
             switch code {
@@ -256,10 +318,7 @@ final class SearchPage: ZeroKitPageController {
         }
         switch code {
         case kVK_Tab:
-            guard let scene = canvas?.lastScene,
-                  let id = FocusCoordinator.nextTabFocus(in: scene, currentID: focus,
-                                                         backward: event.modifiers.contains(.shift)) else { return false }
-            setFocus(id)
+            return tab(backward: event.modifiers.contains(.shift))
         case kVK_Escape:
             submitted = nil
             if inspector != nil { toggleInspector() }
@@ -298,6 +357,10 @@ final class SearchPage: ZeroKitPageController {
 
     func handleVerticalScroll(deltaY: Float, phase: NSEvent.Phase, momentumPhase: NSEvent.Phase,
                               isPrecise: Bool, viewportPt: CGSize) {
+        if filters.kind != nil {
+            filters.scroll.applyScrollInput(delta: deltaY, phase: phase, momentumPhase: momentumPhase, allowBounce: false)
+            return
+        }
         if phase == .began || phase == .mayBegin || !isPrecise {
             if let point = canvas?.pointerPt {
                 scrolling = inspectorRect.contains(point) ? "find" : textRect.contains(point) ? "reader" : "list"
@@ -318,8 +381,10 @@ final class SearchPage: ZeroKitPageController {
             model.request.query = field.text
         }
         if local.isEditing, !local.hasMarkedText(), local.text != inspector?.query { searchInside(local.text) }
+        if filters.input.isEditing { filters.search(filters.input.text) }
+        let filterMoving = filters.scroll.step(dt: dt)
         let inspectorMoving = inspection.step(dt: dt)
         let listMoving = results.step(dt: dt)
-        return reader.step(dt: dt) || listMoving || inspectorMoving
+        return reader.step(dt: dt) || listMoving || inspectorMoving || filterMoving
     }
 }

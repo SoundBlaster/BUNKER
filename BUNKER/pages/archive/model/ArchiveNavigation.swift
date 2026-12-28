@@ -3,7 +3,7 @@ import Foundation
 
 struct ArchiveNavigation {
     enum Pane: CaseIterable {
-        case query, results, reader, inspector, filters
+        case query, filters, results, reader, inspector
 
         var label: String {
             switch self {
