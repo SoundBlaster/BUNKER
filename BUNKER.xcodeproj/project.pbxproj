@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		064E879D37EA06C5A7820B26 /* WindowKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB980F24833961712C36A7A /* WindowKeys.swift */; };
+		14AB99EA6E1B8B4D3E859E2D /* MetalTranscript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C8217212B76D585E2CE7BBC /* MetalTranscript.swift */; };
 		17FD43516578F11A7BFF9D79 /* ArchivePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F10C7F3E37BF8E1F0AAD84F /* ArchivePage.swift */; };
 		1B21F396487B21F2562430E8 /* BUNKERApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D292CCBD4DB1DDC514193A0B /* BUNKERApp.swift */; };
 		1C763F0FBC498DADBCD96CB4 /* ArchiveKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 634D464199DEF5E2ECFF2BD4 /* ArchiveKeys.swift */; };
@@ -69,6 +70,7 @@
 		65E23E9181B7E23AB2ED4FB4 /* SearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchTests.swift; sourceTree = "<group>"; };
 		770B926DF38E02478B0C0495 /* SiloComponents */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloComponents; path = ../SiloUI/Packages/SiloComponents; sourceTree = SOURCE_ROOT; };
 		7C2E04B4542F8CDBB757635E /* InspectorBorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorBorder.swift; sourceTree = "<group>"; };
+		7C8217212B76D585E2CE7BBC /* MetalTranscript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalTranscript.swift; sourceTree = "<group>"; };
 		88630C3EB99BF62852772794 /* DisplayEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayEffects.swift; sourceTree = "<group>"; };
 		8A27AD65D28CF03EC504D504 /* KeyboardHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardHelp.swift; sourceTree = "<group>"; };
 		8AEF013F9818AD11A1588F4D /* SiloZeroKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloZeroKit; path = ../SiloUI/Packages/SiloZeroKit; sourceTree = SOURCE_ROOT; };
@@ -150,6 +152,7 @@
 				8A27AD65D28CF03EC504D504 /* KeyboardHelp.swift */,
 				051DE35ED46A4728AD523AD6 /* MetalSearch.swift */,
 				CA41336A05473B2A247E9A66 /* MetalSearchScene.swift */,
+				7C8217212B76D585E2CE7BBC /* MetalTranscript.swift */,
 			);
 			path = ui;
 			sourceTree = "<group>";
@@ -460,6 +463,7 @@
 				9470FF1D8534DF85BF0BAEEC /* KeyboardHelp.swift in Sources */,
 				51D249177BEE4CEB3E0B54E7 /* MetalSearch.swift in Sources */,
 				F47FCE4F9D10243302038EED /* MetalSearchScene.swift in Sources */,
+				14AB99EA6E1B8B4D3E859E2D /* MetalTranscript.swift in Sources */,
 				9E38E8E3EBD13F87AFA2FE0C /* Reader.swift in Sources */,
 				3193F501F786E346B101C1C8 /* Results.swift in Sources */,
 				87C3BAFB77AED87442B08ACE /* Terminal.swift in Sources */,

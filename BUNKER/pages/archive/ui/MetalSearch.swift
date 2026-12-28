@@ -31,6 +31,8 @@ struct SearchFrame {
     let pending: Bool
     let error: String?
     let message: Transcript.Message?
+    let transcript: Transcript?
+    let plan: ReadingPlan?
     let emptyConversation: Bool
     let number: Int
     let total: Int
@@ -45,6 +47,8 @@ struct SearchFrame {
         count = model.inventory?.recent.count
         error = model.error ?? model.readError
         readingID = model.readingID
+        transcript = model.transcript
+        plan = model.plan
         let messages = model.transcript?.messages ?? []
         let index = model.plan.flatMap { plan in plan.anchor.map { plan.blocks[$0].index } } ?? 0
         emptyConversation = selected != nil && model.transcript?.messages.isEmpty == true
@@ -63,17 +67,23 @@ final class SearchPage: ZeroKitPageController {
     var reload: () -> Void = {}
     let field = ZeroKitTextFieldController(regionID: "query", placeholder: "ПОИСК ПО АРХИВУ",
                                           fontSizePt: 17, fontRole: .monoMedium, maxLength: 256)
-    var textInputDelegate: ZeroKitTextInputDelegate? { field.isEditing ? field : nil }
+    var textInputDelegate: ZeroKitTextInputDelegate? { local.isEditing ? local : field.isEditing ? field : nil }
     private(set) var focus = "query"
     var results = ScrollAxisState()
     var reader = ScrollAxisState()
     var listRect = CGRect.zero
     var textRect = CGRect.zero
-    var lines = [WrappedLine]()
-    var wrapWidth: CGFloat = 0
+    var book = MetalTranscript()
+    var inspector: ConversationInspector?
+    var inspection = ScrollAxisState()
+    var inspectorRect = CGRect.zero
+    var localTask: Task<Void, Never>?
+    let local = ZeroKitTextFieldController(regionID: "find", placeholder: "В ЭТОЙ БЕСЕДЕ",
+                                          fontSizePt: 14, fontRole: .monoMedium, maxLength: 256)
+    var revealInspector = true
     var revealSelection = true
-    var matchedLines = IndexSet()
-    private var scrollingReader = false
+    private var scrolling = "list"
+    private var bookmarks = [UUID: (String, MetalTranscript.Position)]()
     private var submitted: Request?
     static let rowHeight: CGFloat = 62
 
@@ -86,18 +96,44 @@ final class SearchPage: ZeroKitPageController {
             model.request.query = value
         }
         field.onSubmit = { [weak self] _ in self?.submit() }
+        local.onTextChanged = { [weak self] value in
+            guard let self, !local.hasMarkedText() else { return }
+            searchInside(value)
+        }
+        local.onSubmit = { [weak self] _ in
+            guard let self, let target = inspector?.visit() else { return }
+            visit(target)
+        }
         field.beginEditing()
     }
 
     func update(_ next: SearchFrame, canvas: ZeroKitCanvasView) {
+        let initial = self.canvas == nil
         self.canvas = canvas
         field.canvasView = canvas
         if !field.hasMarkedText(), field.text != next.query { field.syncExternalText(next.query) }
-        if next.readingID != frame.readingID || next.message?.messageId != frame.message?.messageId {
-            wrapWidth = 0
-            lines.removeAll(keepingCapacity: true)
+        local.canvasView = canvas
+        if initial || next.readingID != frame.readingID || next.message?.messageId != frame.message?.messageId {
+            if let id = frame.selected?.id, let position = book.current {
+                bookmarks[id] = (frame.term, position)
+            }
+            closeInspector()
+            book = MetalTranscript()
             reader = ScrollAxisState()
-            matchedLines.removeAll()
+            if let hit = next.selected, let message = next.message {
+                if let saved = bookmarks[hit.id], saved.0 == next.term,
+                   next.transcript?.messages.contains(where: { $0.messageId == saved.1.messageID }) == true {
+                    book.pending = saved.1
+                } else {
+                    let text = message.content
+                    let start = hit.offset.flatMap { text.index(text.startIndex, offsetBy: max(0, $0), limitedBy: text.endIndex) }
+                        ?? text.localizedStandardRange(of: next.term)?.lowerBound ?? text.startIndex
+                    book.pending = .init(messageID: message.messageId, utf16: start.utf16Offset(in: text), inset: -38)
+                }
+            }
+            if focus == "find" || focus.hasPrefix("inspect") || focus == "quote" {
+                setFocus(next.selected.map(Self.rowID) ?? "query")
+            }
         }
         if frame.selected?.id != next.selected?.id {
             revealSelection = true
@@ -121,6 +157,7 @@ final class SearchPage: ZeroKitPageController {
     func setFocus(_ id: String) {
         focus = id
         if id == "query" { field.beginEditing() } else { field.endEditing() }
+        if id == "find" { local.beginEditing() } else { local.endEditing() }
         canvas?.setKeyboardFocus(to: id)
     }
 
@@ -140,7 +177,13 @@ final class SearchPage: ZeroKitPageController {
         case "open": choose()
         case "reload": reload()
         case "submit": submit()
-        case "query", "reader": setFocus(id)
+        case "query", "reader", "find": setFocus(id)
+        case "inspect": toggleInspector()
+        case "quote": copyText(inspector?.quote)
+        case let id where id.hasPrefix("inspect-"):
+            guard let inspector, let index = Int(id.dropFirst(8)), let location = inspector.location(at: index) else { return }
+            inspector.select(index)
+            visit(location)
         default:
             guard !frame.pending, let hit = frame.hits.first(where: { Self.rowID($0) == id }) else { return }
             if model.selected?.id != hit.id { model.select(hit) }
@@ -149,27 +192,67 @@ final class SearchPage: ZeroKitPageController {
     }
 
     func handlePointerDown(pointPt: CGPoint, clickCount: Int, modifiers: KeyModifiers) -> Bool {
+        if inspector != nil, local.textFieldRectPt?.contains(pointPt) == true {
+            setFocus("find")
+            local.handleMouseDown(at: pointPt, clickCount: clickCount, extendSelection: modifiers.contains(.shift))
+            return true
+        }
+        if book.body.contains(pointPt), let atlas = book.atlas {
+            setFocus("reader")
+            if clickCount >= 2 { _ = book.selection.selectWord(at: pointPt, atlas: atlas) }
+            else { _ = book.selection.beginDrag(at: pointPt, atlas: atlas) }
+            return true
+        }
         guard field.textFieldRectPt?.contains(pointPt) == true else { return false }
         setFocus("query")
         field.handleMouseDown(at: pointPt, clickCount: clickCount, extendSelection: modifiers.contains(.shift))
         return true
     }
 
-    func handlePointerDrag(pointPt: CGPoint) { field.handleMouseDragged(to: pointPt) }
-    func handlePointerUp(pointPt: CGPoint) { field.handleMouseUp() }
+    func handlePointerDrag(pointPt: CGPoint) {
+        if book.selection.isDragging, let atlas = book.atlas {
+            book.selection.updateDrag(at: pointPt, atlas: atlas)
+        } else if local.isEditing { local.handleMouseDragged(to: pointPt) }
+        else { field.handleMouseDragged(to: pointPt) }
+    }
+    func handlePointerUp(pointPt: CGPoint) {
+        book.selection.endDrag()
+        local.handleMouseUp()
+        field.handleMouseUp()
+    }
     func isWindowDragRegion(pointPt: CGPoint) -> Bool { pointPt.y < 46 }
 
     func handleKeyDown(_ event: KeyEvent) -> Bool {
         let code = Int(event.keyCode)
-        if field.hasMarkedText() { return false }
+        if field.hasMarkedText() || local.hasMarkedText() { return false }
         if event.modifiers.contains(.command) {
             switch code {
+            case kVK_ANSI_I: toggleInspector()
+            case kVK_ANSI_F where event.modifiers.contains(.shift): toggleInspector(find: true)
+            case kVK_ANSI_C where event.modifiers.contains(.shift): return copyText(inspector?.quote)
+            case kVK_ANSI_C: return copyReadOnlySelection()
             case kVK_ANSI_F: submitted = nil; setFocus("query"); field.beginEditing(selectAll: true)
             case kVK_ANSI_O: choose()
             case kVK_ANSI_R: reload()
             default: return false
             }
             return true
+        }
+        if let inspector, focus == "find" || focus.hasPrefix("inspect-") {
+            switch code {
+            case kVK_DownArrow, kVK_UpArrow:
+                if focus.hasPrefix("inspect-"), let index = Int(focus.dropFirst(8)) { inspector.select(index) }
+                inspector.step(code == kVK_DownArrow ? 1 : -1)
+                if focus.hasPrefix("inspect-") { setFocus("inspect-\(inspector.cursor)") }
+                revealInspector = true
+                return true
+            case kVK_Return, kVK_ANSI_KeypadEnter:
+                if focus.hasPrefix("inspect-"), let index = Int(focus.dropFirst(8)) { inspector.select(index) }
+                if let target = inspector.visit() { visit(target) }
+                return true
+            case kVK_Space where local.isEditing: return false
+            default: break
+            }
         }
         switch code {
         case kVK_Tab:
@@ -179,7 +262,8 @@ final class SearchPage: ZeroKitPageController {
             setFocus(id)
         case kVK_Escape:
             submitted = nil
-            if focus == "query" { field.clearText() }
+            if inspector != nil { toggleInspector() }
+            else if focus == "query" { field.clearText() }
             else { setFocus("query") }
         case kVK_Return, kVK_ANSI_KeypadEnter, kVK_Space:
             if code == kVK_Space && field.isEditing { return false }
@@ -202,6 +286,8 @@ final class SearchPage: ZeroKitPageController {
             let amount: Float = code == kVK_PageDown ? 1 : -1
             if focus == "reader" {
                 reader.applyDirectDelta(amount * reader.viewportExtent, allowOverscroll: false)
+            } else if local.isEditing || focus.hasPrefix("inspect-") {
+                inspection.applyDirectDelta(amount * inspection.viewportExtent, allowOverscroll: false)
             } else {
                 results.applyDirectDelta(amount * results.viewportExtent, allowOverscroll: false)
             }
@@ -213,9 +299,13 @@ final class SearchPage: ZeroKitPageController {
     func handleVerticalScroll(deltaY: Float, phase: NSEvent.Phase, momentumPhase: NSEvent.Phase,
                               isPrecise: Bool, viewportPt: CGSize) {
         if phase == .began || phase == .mayBegin || !isPrecise {
-            scrollingReader = canvas?.pointerPt.map(textRect.contains) ?? (focus == "reader")
+            if let point = canvas?.pointerPt {
+                scrolling = inspectorRect.contains(point) ? "find" : textRect.contains(point) ? "reader" : "list"
+            } else { scrolling = focus }
         }
-        if scrollingReader {
+        if scrolling == "find" || scrolling.hasPrefix("inspect-") {
+            inspection.applyScrollInput(delta: deltaY, phase: phase, momentumPhase: momentumPhase, allowBounce: false)
+        } else if scrolling == "reader" {
             reader.applyScrollInput(delta: deltaY, phase: phase, momentumPhase: momentumPhase, allowBounce: false)
         } else {
             results.applyScrollInput(delta: deltaY, phase: phase, momentumPhase: momentumPhase, allowBounce: false)
@@ -227,7 +317,9 @@ final class SearchPage: ZeroKitPageController {
         if !field.hasMarkedText(), field.text != frame.query, model.request.query == frame.query {
             model.request.query = field.text
         }
+        if local.isEditing, !local.hasMarkedText(), local.text != inspector?.query { searchInside(local.text) }
+        let inspectorMoving = inspection.step(dt: dt)
         let listMoving = results.step(dt: dt)
-        return reader.step(dt: dt) || listMoving
+        return reader.step(dt: dt) || listMoving || inspectorMoving
     }
 }
