@@ -193,9 +193,9 @@ struct BeamActivityStyle: ProgressViewStyle {
 
 /// The task belongs to this wait. Removing the view cancels it before a short
 /// operation can start a timeline or flash its label.
-struct DelayedActivity<Content: View>: View {
+struct DelayedActivity<Indicator: View>: View {
     @State private var visible = false
-    @ViewBuilder let content: () -> Content
+    @ViewBuilder let content: () -> Indicator
 
     var body: some View {
         Color.clear
