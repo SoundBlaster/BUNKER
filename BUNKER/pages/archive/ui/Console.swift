@@ -5,6 +5,7 @@ import SiloSwiftUI
 import SwiftUI
 
 struct Masthead: View {
+    @State private var fullScreen = false
     let inventory: Inventory?
     let choose: () -> Void
     let reload: () -> Void
@@ -45,8 +46,44 @@ struct Masthead: View {
             Tool(symbol: "arrow.clockwise", label: "Обновить архив", action: reload)
                 .keyboardShortcut("r")
         }
-        .padding(.leading, 75)
+        .padding(.leading, fullScreen ? 0 : 75)
+        .background { WindowPresentation(fullScreen: $fullScreen) }
         .frame(height: 48)
+    }
+}
+
+/// Follow the hosting window, including restoration directly into full screen.
+private struct WindowPresentation: NSViewRepresentable {
+    @Binding var fullScreen: Bool
+
+    func makeNSView(context: Context) -> ObserverView { ObserverView() }
+
+    func updateNSView(_ view: ObserverView, context: Context) {
+        view.report = { fullScreen = $0 }
+    }
+
+    final class ObserverView: NSView {
+        var report: ((Bool) -> Void)?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self, name: NSWindow.didEnterFullScreenNotification, object: nil)
+            center.removeObserver(self, name: NSWindow.didExitFullScreenNotification, object: nil)
+            guard let window else { return }
+            for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+                center.addObserver(self, selector: #selector(refresh), name: name, object: window)
+            }
+            // Attaching a view can happen during a SwiftUI update.
+            Task { @MainActor [weak self] in self?.refresh() }
+        }
+
+        @objc private func refresh() {
+            guard let window else { return }
+            report?(window.styleMask.contains(.fullScreen))
+        }
     }
 }
 
