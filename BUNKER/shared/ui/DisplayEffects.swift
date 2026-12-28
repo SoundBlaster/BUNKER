@@ -182,14 +182,39 @@ struct SelectionStripe: View {
 /// Indeterminate work only. Keep the system progress semantics and label.
 struct BeamActivityStyle: ProgressViewStyle {
     func makeBody(configuration: Configuration) -> some View {
-        VStack(spacing: 8) {
-            ActivityBeam()
-            configuration.label?.terminalLabel(14).foregroundStyle(Panel.mint)
+        DelayedActivity {
+            VStack(spacing: 8) {
+                ActivityBeam()
+                configuration.label?.terminalLabel(14).foregroundStyle(Panel.mint)
+            }
         }
     }
 }
 
+/// The task belongs to this wait. Removing the view cancels it before a short
+/// operation can start a timeline or flash its label.
+struct DelayedActivity<Content: View>: View {
+    @State private var visible = false
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        Color.clear
+            .overlay { if visible { content() } }
+            .task { await ActivityBeam.afterOneOrbit { visible = true } }
+    }
+}
+
 struct ActivityBeam: View {
+    static let period = 1.2
+
+    static func afterOneOrbit(_ show: () -> Void) async {
+        do {
+            try await Task.sleep(for: .seconds(period))
+            try Task.checkCancellation()
+            show()
+        } catch { return }
+    }
+
     @Environment(\.displayEffects) private var effects
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scene
@@ -200,7 +225,7 @@ struct ActivityBeam: View {
             if effects.beam && !reduceMotion && scene == .active {
                 TimelineView(.animation) { frame in
                     let time = frame.date.timeIntervalSinceReferenceDate
-                    Orbit(phase: time.truncatingRemainder(dividingBy: 1.2) / 1.2, glow: effects.glow)
+                    Orbit(phase: time.truncatingRemainder(dividingBy: Self.period) / Self.period, glow: effects.glow)
                 }
             } else {
                 Orbit(phase: 0.125, glow: effects.glow)

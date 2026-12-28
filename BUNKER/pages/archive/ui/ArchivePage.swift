@@ -151,7 +151,7 @@ struct ArchivePage: View {
 
     @ViewBuilder private var workspace: some View {
         if model.loading {
-            ProgressView("Открываю каталог…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            ProgressView("Открываю каталог…").id(model.activityID).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let error = model.error {
             VStack {
                 Spacer()
@@ -177,7 +177,7 @@ struct ArchivePage: View {
             }.frame(maxWidth: .infinity)
         } else if model.hits.isEmpty {
             if model.searching {
-                ProgressView("Ищу…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView("Ищу…").id(model.activityID).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Notice(title: "Диалоги не найдены", detail: "Попробуйте другую фразу или измените фильтры.")
             }
@@ -205,7 +205,7 @@ struct ArchivePage: View {
                         } else if let error = model.readError {
                             Notice(title: "Переписка недоступна", detail: error)
                         } else {
-                            ProgressView("Открываю диалог…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                            ProgressView("Открываю диалог…").id(model.readingID).frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }
                     .frame(width: columns.reader)
@@ -220,7 +220,7 @@ struct ArchivePage: View {
                                           paneFocused: navigation.pane == .inspector, close: toggleInspector, visit: visit)
                                     .id(inspector.hit.id)
                             } else {
-                                ProgressView("Инспектор…")
+                                ProgressView("Инспектор…").id(model.readingID)
                             }
                         }
                         .frame(width: columns.inspector)

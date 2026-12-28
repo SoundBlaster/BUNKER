@@ -302,3 +302,18 @@ func beamHasVisibleMovingCoreAndStops(stripe: Bool) throws {
         #expect(abs(hypot(point.x - previous.x, point.y - previous.y) - 1) < 0.0001)
     }
 }
+
+@MainActor
+@Test func activityOnlyAppearsAfterAnUninterruptedOrbit() async throws {
+    var appearances = 0
+    let short = Task { await ActivityBeam.afterOneOrbit { appearances += 1 } }
+    try await Task.sleep(for: .milliseconds(15))
+    short.cancel()
+    await short.value
+    #expect(appearances == 0)
+
+    let start = ContinuousClock.now
+    await ActivityBeam.afterOneOrbit { appearances += 1 }
+    #expect(start.duration(to: .now) >= .seconds(ActivityBeam.period))
+    #expect(appearances == 1)
+}
