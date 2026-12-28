@@ -63,7 +63,7 @@ struct BeamHighlight: View {
     let duration: Double
 
     var body: some View {
-        Group {
+        Color.clear.overlay {
             if let start, effects.beam {
                 TimelineView(.animation) { frame in
                     Trace(progress: frame.date.timeIntervalSince(start) / duration,
