@@ -110,17 +110,32 @@ struct FilterBar: View {
     @Bindable var model: ArchiveModel
     let cursor: Filter?
     let activation: [Filter: UUID]
+    let projectOpen: Bool
+    let openProjects: () -> Void
     private let periods: [(Int, String)] = [(0, "Всё время"), (7, "7 дней"), (30, "30 дней"), (90, "90 дней"), (365, "365 дней")]
 
     var body: some View {
-        let projects = model.inventory?.projects ?? []
         let roles = Request.Role.allCases
         HStack(spacing: 10) {
             ModeStrip(mode: $model.request.mode, cursor: cursor?.mode)
-            dropdown(.project, label: "Проект", symbol: "folder", options: ["ВСЕ ПРОЕКТЫ"] + projects,
-                     selection: model.request.project.flatMap { projects.firstIndex(of: $0) }.map { $0 + 1 } ?? 0) { index in
-                model.request.project = index == 0 ? nil : projects[index - 1]
+            Button(action: openProjects) {
+                HStack(spacing: 8) {
+                    Image(systemName: "folder")
+                    Text(model.request.project ?? "ВСЕ ПРОЕКТЫ").terminalContent(13).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: projectOpen ? "chevron.up" : "chevron.down").font(.system(size: 10))
+                }
+                .padding(.horizontal, 11).frame(height: 30)
+                .foregroundStyle(model.request.project == nil ? Panel.body : Panel.amber)
+                .background(Panel.well)
+                .overlay { Rectangle().strokeBorder(model.request.project == nil ? Panel.rule : Panel.amber) }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain).focusable(false)
+            .accessibilityLabel("Проект").accessibilityValue(model.request.project ?? "Все проекты")
+            .accessibilityIdentifier("project.open")
+            .terminalFocus(cursor == .project || projectOpen)
+            .anchorPreference(key: ProjectAnchor.self, value: .bounds) { $0 }
             dropdown(.role, label: "Автор", symbol: "person",
                      options: roles.map { $0 == .any ? "ВСЕ АВТОРЫ" : Panel.role($0.rawValue).uppercased() },
                      selection: roles.firstIndex(of: model.request.role) ?? 0) { model.request.role = roles[$0] }

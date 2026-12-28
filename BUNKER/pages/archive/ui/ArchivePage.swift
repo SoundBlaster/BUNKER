@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import DialogSearch
 import SiloComponents
+import SiloInteraction
 import SwiftUI
 
 struct ArchivePage: View {
@@ -9,6 +10,9 @@ struct ArchivePage: View {
     @State private var model = ArchiveModel()
     @State private var started = false
     @State private var navigation = ArchiveNavigation()
+    @State private var projects = SiloSelectState(options: [], selected: nil)
+    @State private var projectOpen = false
+    @State private var projectPageSize = 1
     @State private var menus = [ArchiveNavigation.Filter: UUID]()
     @State private var reading: ReadingCommand?
     @State private var readingIndex = 0
@@ -34,7 +38,7 @@ struct ArchivePage: View {
             }
             .onChange(of: content) {
                 navigation.reconcile(content: content)
-                if content == .ready || content == .resultsOnly { focused = navigation.pane }
+                if !projectOpen && (content == .ready || content == .resultsOnly) { focused = navigation.pane }
             }
             .onChange(of: model.request) {
                 if !model.request.hasFilters && navigation.filter == .reset { navigation.filter = .project }
@@ -55,7 +59,8 @@ struct ArchivePage: View {
             Masthead(inventory: model.inventory, choose: choose, reload: reload)
             Rail()
             searchBar.padding(.top, 14).padding(.bottom, 10)
-            FilterBar(model: model, cursor: navigation.pane == .filters ? navigation.filter : nil, activation: menus)
+            FilterBar(model: model, cursor: navigation.pane == .filters ? navigation.filter : nil, activation: menus,
+                      projectOpen: projectOpen, openProjects: openProjects)
                 .focusable(interactions: .edit)
                 .focusEffectDisabled()
                 .focused($focused, equals: .filters)
@@ -72,12 +77,25 @@ struct ArchivePage: View {
         .tint(Panel.mint)
         .disabled(navigation.help)
         .allowsHitTesting(!navigation.help)
-        .accessibilityHidden(navigation.help)
+        .accessibilityHidden(navigation.help || projectOpen)
+        .overlayPreferenceValue(ProjectAnchor.self) { anchor in
+            if projectOpen, let anchor {
+                GeometryReader { proxy in
+                    let layout = SiloSelectLayout(anchor: proxy[anchor], viewport: CGRect(origin: .zero, size: proxy.size),
+                                                  count: projects.options.count)
+                    Color.clear.contentShape(Rectangle()).onTapGesture { closeProjects() }
+                    ProjectMenu(state: $projects, layout: layout, accept: applyProject, cancel: { closeProjects() })
+                        .frame(width: layout.frame.width, height: layout.frame.height)
+                        .position(x: layout.frame.midX, y: layout.frame.midY)
+                        .onChange(of: layout.pageSize, initial: true) { projectPageSize = layout.pageSize }
+                }
+            }
+        }
         .overlay {
             if navigation.help { KeyboardHelp { navigation.help = false } }
         }
         .background { WindowKeys(handle: handleKey).frame(width: 0, height: 0) }
-        .onChange(of: navigation.pane) { focused = navigation.pane }
+        .onChange(of: navigation.pane) { if !projectOpen { focused = navigation.pane } }
         .onChange(of: focused) {
             if focused == .query { navigation.focus(.query) }
             if focused == .inspector && navigation.inspectorOpen { navigation.focus(.inspector) }
@@ -333,7 +351,54 @@ private extension ArchivePage {
         }
     }
 
+    func openProjects() {
+        navigation.focus(.filters)
+        navigation.filter = .project
+        projectOpen = true
+        let names = model.inventory?.projects ?? []
+        projects = SiloSelectState(options: ["ВСЕ ПРОЕКТЫ"] + names,
+                                   selected: model.request.project.flatMap { names.firstIndex(of: $0) }.map { $0 + 1 } ?? 0)
+    }
+
+    func closeProjects(step: Int = 0) {
+        projectOpen = false
+        if step != 0 { navigation.moveFilter(step, canReset: model.request.hasFilters) }
+        focused = .filters
+    }
+
+    func applyProject(_ index: Int) {
+        guard projectOpen, projects.options.indices.contains(index) else { return }
+        model.request.project = index == 0 ? nil : projects.options[index]
+        closeProjects()
+    }
+
     func handleKey(_ event: NSEvent) -> Bool {
+        if projectOpen {
+            let code = Int(event.keyCode)
+            if event.modifierFlags.contains(.command) {
+                if [kVK_ANSI_K, kVK_ANSI_F, kVK_ANSI_R, kVK_ANSI_O].contains(code) {
+                    closeProjects()
+                    if code == kVK_ANSI_F { focusSearch(); return true }
+                    return code == kVK_ANSI_K
+                }
+                return false
+            }
+            switch code {
+            case kVK_Escape: closeProjects()
+            case kVK_Tab: closeProjects(step: event.modifierFlags.contains(.shift) ? -1 : 1)
+            case kVK_Return, kVK_ANSI_KeypadEnter:
+                if let index = projects.highlighted { applyProject(index) }
+            case kVK_UpArrow: projects.move(by: -1)
+            case kVK_DownArrow: projects.move(by: 1)
+            case kVK_Home: projects.move(by: -projects.matches.count)
+            case kVK_End: projects.move(by: projects.matches.count)
+            case kVK_PageUp, kVK_PageDown:
+                let step = projectPageSize
+                projects.move(by: code == kVK_PageUp ? -step : step)
+            default: return false
+            }
+            return true
+        }
         let code = Int(event.keyCode)
         let key = ArchiveKey.resolve(code, modifiers: event.modifierFlags, in: navigation.pane)
         if navigation.help {
@@ -397,6 +462,7 @@ private extension ArchivePage {
         case .activateFilter:
             let filter = navigation.filter
             if let mode = filter.mode { model.request.mode = mode }
+            else if filter == .project { openProjects() }
             else if filter == .reset { model.resetFilters() }
             else { menus[filter] = UUID() }
         case .selectMode(let mode):
