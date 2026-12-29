@@ -254,7 +254,12 @@ struct ArchivePage: View {
             }
             Group {
                 if let status = model.syncStatus {
-                    Text(status.title).lineLimit(1).foregroundStyle(status.failed ? Panel.amber : Panel.mint)
+                    HStack(spacing: 8) {
+                        if model.syncing && !status.failed && status.fraction == nil {
+                            DelayedActivity { ActivityBeam(size: 16) }.frame(width: 16, height: 16)
+                        }
+                        Text(status.title).lineLimit(1).foregroundStyle(status.failed ? Panel.amber : Panel.mint)
+                    }
                 } else if model.searching { Text("Поиск…").foregroundStyle(Panel.amber) }
                 else if let elapsed = model.elapsed { Text("\(elapsed) мс") }
                 else if model.inventory != nil { Text("Локальный архив") }

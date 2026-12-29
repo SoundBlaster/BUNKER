@@ -78,7 +78,12 @@ struct SearchFrame {
     let selected: Hit?
     let query: String
     let term: String
+    var syncing: Bool
     var syncStatus: ArchiveSync.Status?
+    var needsSyncOrbit: Bool {
+        guard syncing, let syncStatus else { return false }
+        return !syncStatus.failed && syncStatus.fraction == nil
+    }
     let elapsed: Int?
     let projects: Int
     let count: Int?
@@ -118,6 +123,7 @@ struct SearchFrame {
         pending = model.loading || model.searching || model.request != model.displayed && model.inventory != nil
         hits = pending ? [] : model.hits
         selected = pending ? nil : model.selected
+        syncing = model.syncing
         syncStatus = model.syncStatus
         elapsed = model.elapsed
         projects = model.inventory?.projects.count ?? 0
@@ -160,6 +166,8 @@ final class SearchPage: ZeroKitPageController {
     var beamStart: CFTimeInterval?
     var tracePanel = false
     var activityStart: CFTimeInterval?
+    private(set) var syncOrbitStart: CFTimeInterval?
+    private var syncDelay: Task<Void, Never>?
     private var delay: Task<Void, Never>?
     var returnFocus: String?
     var showingHelp = false
@@ -236,6 +244,19 @@ final class SearchPage: ZeroKitPageController {
         finish.glow = next.effects.glow * 0.19
         finish.lines = next.effects.lines * 0.65
         if !next.effects.beam { beamStart = nil }
+        // Sync can continue while a separate conversation read starts or stops.
+        if initial || next.needsSyncOrbit != frame.needsSyncOrbit {
+            syncDelay?.cancel()
+            syncOrbitStart = nil
+            if next.needsSyncOrbit {
+                syncDelay = Task { @MainActor [weak self] in
+                    await ActivityBeam.afterOneOrbit {
+                        self?.syncOrbitStart = CACurrentMediaTime()
+                        self?.canvas?.requestRender()
+                    }
+                }
+            }
+        }
         if initial || next.waiting != frame.waiting || next.request != frame.request || next.readingID != frame.readingID {
             delay?.cancel()
             activityStart = nil
@@ -694,7 +715,7 @@ final class SearchPage: ZeroKitPageController {
         let filterMoving = filters.scroll.step(dt: dt)
         let inspectorMoving = inspection.step(dt: dt)
         let listMoving = results.step(dt: dt)
-        let animating = frame.effects.beam && (activityStart != nil || beamStart != nil)
+        let animating = frame.effects.beam && (activityStart != nil || syncOrbitStart != nil || beamStart != nil)
         return reader.step(dt: dt) || listMoving || inspectorMoving || filterMoving || animating
     }
 }
