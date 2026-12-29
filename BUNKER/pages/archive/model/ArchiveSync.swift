@@ -71,7 +71,7 @@ enum ArchiveSync {
         func result(exit: Int32) -> Status {
             if exit == 0 && phase == "done" {
                 let title = saved == 0 ? "АРХИВ АКТУАЛЕН" : "СОХРАНЕНО ДИАЛОГОВ \(saved)"
-                return Status(title: title + (indexSummary.map { "   ·   " + $0 } ?? ""))
+                return Status(title: title + (indexSummary.map { " · " + $0 } ?? ""))
             }
             let title = switch phase {
             case "mismatch": "ОТКРЫТ ДРУГОЙ АРХИВ · ПРОВЕРЬТЕ АККАУНТ И ПАПКУ"

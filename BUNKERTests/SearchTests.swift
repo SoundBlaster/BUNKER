@@ -150,5 +150,5 @@ import Testing
     _ = report.consume(#"sync-v1 {"phase":"rag","fragments":12}"#)
     _ = report.consume(#"sync-v1 {"phase":"done"}"#)
     let title = report.result(exit: 0).title
-    #expect(title.contains("ДИАЛОГОВ 3") && title.contains("2 ОБНОВЛЕНО") && title.contains("98 БЕЗ ИЗМЕНЕНИЙ"))
+    #expect(title == "СОХРАНЕНО ДИАЛОГОВ 3 · ИНДЕКС · 2 ОБНОВЛЕНО · 98 БЕЗ ИЗМЕНЕНИЙ")
 }
