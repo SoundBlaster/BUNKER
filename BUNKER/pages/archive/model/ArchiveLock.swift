@@ -44,6 +44,7 @@ final class ArchiveLock {
     private(set) var phase: Phase
     private(set) var error: String?
     private(set) var count = 0
+    private(set) var retrySeconds = 0
     @ObservationIgnored private var digits = Data()
     @ObservationIgnored private var first = Data()
     private let credential: LockCredential
@@ -56,6 +57,17 @@ final class ArchiveLock {
         self.credential = credential
         self.defaults = defaults
         phase = defaults.bool(forKey: Self.flag) ? .locked : .open
+        refreshRetry()
+    }
+
+    /// Use the saved deadline after a relaunch or sleep. No continuous frame loop.
+    func refreshRetry(now: Date = .now) {
+        guard phase == .locked, let date = defaults.object(forKey: Self.retry) as? Date else {
+            retrySeconds = 0
+            return
+        }
+        retrySeconds = max(0, Int(ceil(date.timeIntervalSince(now))))
+        if retrySeconds == 0 { defaults.removeObject(forKey: Self.retry) }
     }
 
     func lock() {
@@ -85,10 +97,8 @@ final class ArchiveLock {
 
     func input(_ id: String, now: Date = .now) {
         guard phase != .open, phase != .unavailable else { return }
-        if phase == .locked, let date = defaults.object(forKey: Self.retry) as? Date, date > now {
-            self.error = "ПОВТОРИТЕ ЧЕРЕЗ \(Int(ceil(date.timeIntervalSince(now)))) С"
-            return
-        }
+        refreshRetry(now: now)
+        guard retrySeconds == 0 else { return }
         error = nil
         if id == "clearCode" { digits.removeAll() }
         else if id == "erase" { _ = digits.popLast() }
@@ -118,7 +128,7 @@ final class ArchiveLock {
                     defaults.set(failures, forKey: Self.failures)
                     if failures >= 5 {
                         defaults.set(now.addingTimeInterval(30), forKey: Self.retry)
-                        error = "ПОВТОРИТЕ ЧЕРЕЗ 30 С"
+                        refreshRetry(now: now)
                     } else { error = "НЕВЕРНЫЙ КОД" }
                     return
                 }

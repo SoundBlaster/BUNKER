@@ -3,15 +3,15 @@ import DialogSearch
 import ZeroKitCore
 
 private typealias Ink = SIMD4<Float>
-private let mint = Ink(0.40, 0.79, 0.65, 1)
-private let light = Ink(0.76, 0.92, 0.96, 1)
-private let dim = Ink(0.5, 0.69, 0.72, 1)
-private let rule = Ink(0.13, 0.285, 0.255, 1)
-private let wash = Ink(0.072, 0.158, 0.144, 1)
-private let base = Ink(0.012, 0.047, 0.063, 1)
-private let bodyInk = Ink(0.73, 0.86, 0.89, 1)
-private let blue = Ink(0.43, 0.75, 0.86, 1)
-private let gold = Ink(1, 0.84, 0.5, 1)
+private let mint = MetalPalette.mint
+private let light = MetalPalette.light
+private let dim = MetalPalette.dim
+private let rule = MetalPalette.rule
+private let wash = MetalPalette.wash
+private let base = MetalPalette.base
+private let bodyInk = MetalPalette.bodyInk
+private let blue = MetalPalette.blue
+private let gold = MetalPalette.gold
 
 // ZeroKit trims whitespace at soft breaks. Map visible spans back to the original
 // message in order so repeated lines and multi-line phrases retain their positions.
@@ -49,8 +49,8 @@ struct ReaderMatches {
 extension SearchPage {
     func buildScene(ctx: RenderContext, viewportPt: CGSize, scale: Float, isLightMode: Bool,
                     hoveredID: String?, focusedID: String?, pointerPt: CGPoint?) {
-        finish.opaqueMenu = .zero
-        if let start = beamStart, CACurrentMediaTime() - start >= 0.4 { beamStart = nil }
+        finish.phosphor.opaqueMenu = .zero
+        if let start = beamStart, CACurrentMediaTime() - start >= MetalBeam.panelDuration { beamStart = nil }
         ctx.skipDefaultBackdrop = true
         ctx.clearColor = base
         let w = viewportPt.width, h = viewportPt.height
@@ -637,7 +637,7 @@ extension SearchPage {
         let height = stride * CGFloat(min(capacity, max(1, filters.picker.matches.count)))
         let box = CGRect(x: x, y: top, width: width, height: header + height + 4)
         let clip = CGRect(x: x + 4, y: top + header, width: width - 8, height: height)
-        finish.opaqueMenu = box
+        finish.phosphor.opaqueMenu = box
         filters.configure(height: height)
         ctx.registerHit(HitRegion(id: "dismiss", rectPt: CGRect(origin: .zero, size: viewport),
                                   zOrder: 10, label: "Закрыть меню"))
@@ -687,61 +687,18 @@ extension SearchPage {
 }
 
 extension SearchPage {
-    // Tint is derived from the stroke. Only opacity depends on the slider.
-    static func beamInk(_ tint: SIMD4<Float>, distance: Float, brightness: Double) -> SIMD4<Float> {
-        let remaining = 1 - distance
-        let highlight = 0.72 * remaining * remaining * remaining
-        var color = tint + (SIMD4<Float>(repeating: 1) - tint) * highlight
-        color.w = tint.w * remaining * Float(brightness)
-        return color
-    }
-
-    /// Draw a continuous moving head and a fading tail along the perimeter in points.
     private func trace(_ ctx: RenderContext, _ box: CGRect, tint: Ink, stripe: CGRect? = nil, orbitStart: CFTimeInterval? = nil) {
         guard frame.effects.beam, let start = orbitStart ?? beamStart else { return }
-        let looping = orbitStart != nil
-        let elapsed = CACurrentMediaTime() - start
-        let duration = looping ? ActivityBeam.period : stripe == nil ? 0.4 : 0.19
-        guard looping || elapsed < duration else { return }
-        let thickness: CGFloat = 3
-        let w = box.width, h = box.height
-        let length = stripe == nil ? 2 * (w + h) : h
-        let tail = min(120, length * 0.32)
-        let phase = CGFloat((elapsed / duration).truncatingRemainder(dividingBy: 1))
-        let head = phase * (looping ? length : length + tail)
-        func segment(_ a: CGFloat, _ b: CGFloat, _ color: Ink) {
-            let x = box.minX, y = box.minY
-            if stripe != nil {
-                ctx.addRect(CGRect(x: x, y: y + a, width: w, height: b - a), fill: color, clipPt: stripe)
-                return
-            }
-            if a < w { ctx.addRect(CGRect(x: x + a, y: y, width: min(b, w) - a, height: thickness), fill: color) }
-            if b > w && a < w + h {
-                let t = max(0, a - w)
-                ctx.addRect(CGRect(x: x + w - thickness, y: y + t, width: thickness, height: min(h, b - w) - t), fill: color)
-            }
-            if b > w + h && a < 2 * w + h {
-                let t = min(w, b - w - h)
-                ctx.addRect(CGRect(x: x + w - t, y: y + h - thickness, width: t - max(0, a - w - h), height: thickness), fill: color)
-            }
-            if b > 2 * w + h {
-                ctx.addRect(CGRect(x: x, y: y + length - b, width: thickness, height: b - max(a, 2 * w + h)), fill: color)
-            }
-        }
-        for i in 0..<12 {
-            let end = head - tail * CGFloat(i) / 12
-            let a = end - tail / 12
-            let color = Self.beamInk(tint, distance: Float(i) / 12, brightness: frame.effects.beamBrightness)
-            if looping && a < 0 { segment(length + a, length + min(end, 0), color) }
-            if end > 0 && a < length { segment(max(a, 0), min(end, length), color) }
-        }
+        let duration = orbitStart != nil ? ActivityBeam.period : stripe == nil ? MetalBeam.panelDuration : MetalBeam.shortDuration
+        MetalBeam.draw(ctx, box, tint: tint, brightness: frame.effects.beamBrightness,
+                       elapsed: CACurrentMediaTime() - start, duration: duration, stripe: stripe, looping: orbitStart != nil)
     }
 
     private func modal(_ ctx: RenderContext, _ size: CGSize, height: CGFloat, width: CGFloat) -> CGRect {
         let box = CGRect(x: ((size.width - width) / 2).rounded(), y: ((size.height - height) / 2).rounded(),
                          width: width, height: height)
         let screen = CGRect(origin: .zero, size: size)
-        finish.opaqueMenu = box
+        finish.phosphor.opaqueMenu = box
         ctx.registerHit(HitRegion(id: "dismiss", rectPt: screen, zOrder: 10, label: "Закрыть"))
         ctx.registerHit(HitRegion(id: "panel", rectPt: box, zOrder: 11, role: .staticText, label: showingHelp ? "Клавиатура" : "Эффекты"))
         ctx.addRect(screen, fill: Ink(0, 0, 0, 0.68))

@@ -1,5 +1,6 @@
 import CoreText
 import Foundation
+import SiloCore
 import ZeroKitCore
 import ZeroKitMac
 
@@ -45,5 +46,22 @@ extension ZeroKitTextFieldController {
         let y = ControlFont.archive.originY(shown, in: rect, size: fontSizePt, context: context)
         let offset = y + fontSizePt * 0.58 - rect.midY
         return rect.insetBy(dx: dx, dy: dy).offsetBy(dx: 0, dy: min(dy, max(-dy, offset)))
+    }
+}
+
+@MainActor
+extension RenderContext {
+    func alignedTitle(_ title: String, in rect: CGRect, size: CGFloat,
+                      alignment: SiloCore.Primitive.Alignment = .center,
+                      color: SIMD4<Float>, clip: CGRect? = nil) {
+        let width = atlas.measureWidth(text: title, role: ControlFont.archive.role, sizePt: size)
+        let spare = max(0, rect.width - width)
+        let offset: CGFloat = switch alignment {
+        case .leading: 0
+        case .center: spare / 2
+        case .trailing: spare
+        }
+        controlTitle(title, in: rect, x: rect.minX + offset, size: size, color: color,
+                     limit: rect.width, clip: clip)
     }
 }

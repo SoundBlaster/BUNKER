@@ -13,6 +13,7 @@
 		1B21F396487B21F2562430E8 /* BUNKERApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D292CCBD4DB1DDC514193A0B /* BUNKERApp.swift */; };
 		1C763F0FBC498DADBCD96CB4 /* ArchiveKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 634D464199DEF5E2ECFF2BD4 /* ArchiveKeys.swift */; };
 		2082C3612C116F29E9789D65 /* ArchiveColumns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42C35F90BD71516FABC1A005 /* ArchiveColumns.swift */; };
+		2312BD321A588CD29EC574A7 /* MetalEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F437F95218D56595EB5A90 /* MetalEffects.swift */; };
 		27B0CCD47D94432618A820BB /* SiloComponents in Frameworks */ = {isa = PBXBuildFile; productRef = E6530EE041FECDB0B467A7B2 /* SiloComponents */; };
 		2C355E2BAF5B2F310C66C2AA /* InspectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451832FD9522C63AD0AB7A4B /* InspectorTests.swift */; };
 		3193F501F786E346B101C1C8 /* Results.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDA0949F50E1E015B698DA2D /* Results.swift */; };
@@ -21,6 +22,7 @@
 		51D249177BEE4CEB3E0B54E7 /* MetalSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 051DE35ED46A4728AD523AD6 /* MetalSearch.swift */; };
 		5C1FEFFBECFD786F553EFD45 /* SiloCanvas in Frameworks */ = {isa = PBXBuildFile; productRef = E7C682816F2A03ED6617D368 /* SiloCanvas */; };
 		6167AFD8E6BF490F7E624C06 /* InspectorBorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2E04B4542F8CDBB757635E /* InspectorBorder.swift */; };
+		635DBEA418610CA36F40E235 /* MetalLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92CC4277474C8D31A70E05A5 /* MetalLock.swift */; };
 		6B21DBED20DBD8F77A1B6332 /* DisplaySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CC6B5FB563C2B4EAC572EBC /* DisplaySettings.swift */; };
 		7AC13E3F2082ECC96DE294E9 /* SiloCore in Frameworks */ = {isa = PBXBuildFile; productRef = A6A05230079C8BF6A3305CA1 /* SiloCore */; };
 		7BC74BCD0E681A2C0002A120 /* DialogSearch in Frameworks */ = {isa = PBXBuildFile; productRef = C862F3CAAC8BAECF6F99EA61 /* DialogSearch */; };
@@ -50,6 +52,7 @@
 		F2672BAA65DE370E517D6BF5 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = ECA374E0D4D3AA3607CDEF16 /* AppIcon.icon */; };
 		F47FCE4F9D10243302038EED /* MetalSearchScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA41336A05473B2A247E9A66 /* MetalSearchScene.swift */; };
 		FAC6FD1DBB0FD8BC807BA54B /* SiloPhosphor in Frameworks */ = {isa = PBXBuildFile; productRef = C1B117D8967E337E44D4F7CF /* SiloPhosphor */; };
+		FFD0CA88AC5CBF1F4499A25A /* MetalLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 503AE1696CBDCC55199345A4 /* MetalLockTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -75,6 +78,8 @@
 		42C35F90BD71516FABC1A005 /* ArchiveColumns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveColumns.swift; sourceTree = "<group>"; };
 		451832FD9522C63AD0AB7A4B /* InspectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorTests.swift; sourceTree = "<group>"; };
 		491DF0A0E0113473D7495124 /* ControlFont.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlFont.swift; sourceTree = "<group>"; };
+		503AE1696CBDCC55199345A4 /* MetalLockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalLockTests.swift; sourceTree = "<group>"; };
+		51F437F95218D56595EB5A90 /* MetalEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalEffects.swift; sourceTree = "<group>"; };
 		52E32BCAF050EEA4739255DF /* ArchiveNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveNavigation.swift; sourceTree = "<group>"; };
 		617534A71DE5F9948E111E3C /* BUNKERTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BUNKERTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		634D464199DEF5E2ECFF2BD4 /* ArchiveKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveKeys.swift; sourceTree = "<group>"; };
@@ -87,6 +92,7 @@
 		8AEF013F9818AD11A1588F4D /* SiloZeroKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloZeroKit; path = ../SiloUI/Packages/SiloZeroKit; sourceTree = SOURCE_ROOT; };
 		90D424AA377CCAC17FD447D2 /* Console.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Console.swift; sourceTree = "<group>"; };
 		919E0B79ABAB210B9EA9F73E /* SiloCanvas */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloCanvas; path = ../SiloUI/Packages/SiloCanvas; sourceTree = SOURCE_ROOT; };
+		92CC4277474C8D31A70E05A5 /* MetalLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalLock.swift; sourceTree = "<group>"; };
 		9465F821FA7C361E3EBDBAAC /* DialogSearch */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DialogSearch; path = Packages/DialogSearch; sourceTree = SOURCE_ROOT; };
 		9CC6B5FB563C2B4EAC572EBC /* DisplaySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaySettings.swift; sourceTree = "<group>"; };
 		A24BE0E9BB7E45C9A083E97F /* Terminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Terminal.swift; sourceTree = "<group>"; };
@@ -165,7 +171,9 @@
 				BA2AF664A5B447BE84CFE979 /* FilterMenu.swift */,
 				8A27AD65D28CF03EC504D504 /* KeyboardHelp.swift */,
 				0BC97A4E3AE94BC50C0BF08B /* LockPanel.swift */,
+				51F437F95218D56595EB5A90 /* MetalEffects.swift */,
 				1FC1606D4610CD4EA8B5CC66 /* MetalFilters.swift */,
+				92CC4277474C8D31A70E05A5 /* MetalLock.swift */,
 				051DE35ED46A4728AD523AD6 /* MetalSearch.swift */,
 				CA41336A05473B2A247E9A66 /* MetalSearchScene.swift */,
 				7C8217212B76D585E2CE7BBC /* MetalTranscript.swift */,
@@ -316,6 +324,7 @@
 			isa = PBXGroup;
 			children = (
 				451832FD9522C63AD0AB7A4B /* InspectorTests.swift */,
+				503AE1696CBDCC55199345A4 /* MetalLockTests.swift */,
 				B5F82FE6D5FE0E559F7DDE2B /* MetalSearchTests.swift */,
 				F334017F8A1357387B4767D7 /* NavigationTests.swift */,
 				65E23E9181B7E23AB2ED4FB4 /* SearchTests.swift */,
@@ -484,7 +493,9 @@
 				6167AFD8E6BF490F7E624C06 /* InspectorBorder.swift in Sources */,
 				9470FF1D8534DF85BF0BAEEC /* KeyboardHelp.swift in Sources */,
 				BEFF1F072998616D637B715C /* LockPanel.swift in Sources */,
+				2312BD321A588CD29EC574A7 /* MetalEffects.swift in Sources */,
 				CCA19CB8576DED4CD1BFB4A7 /* MetalFilters.swift in Sources */,
+				635DBEA418610CA36F40E235 /* MetalLock.swift in Sources */,
 				51D249177BEE4CEB3E0B54E7 /* MetalSearch.swift in Sources */,
 				F47FCE4F9D10243302038EED /* MetalSearchScene.swift in Sources */,
 				14AB99EA6E1B8B4D3E859E2D /* MetalTranscript.swift in Sources */,
@@ -500,6 +511,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2C355E2BAF5B2F310C66C2AA /* InspectorTests.swift in Sources */,
+				FFD0CA88AC5CBF1F4499A25A /* MetalLockTests.swift in Sources */,
 				9BFCBCAE346FB2188BF5B3C9 /* MetalSearchTests.swift in Sources */,
 				CCEC8888613B45BFB6677231 /* NavigationTests.swift in Sources */,
 				89F866A67045C1F557561D1A /* SearchTests.swift in Sources */,
