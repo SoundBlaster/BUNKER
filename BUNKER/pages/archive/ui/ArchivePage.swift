@@ -33,6 +33,10 @@ struct ArchivePage: View {
     @AppStorage("syncCheckout") private var syncCheckout = ""
     @AppStorage("archiveDirectory") private var saved = ""
 
+    init(lock: ArchiveLock) {
+        self.lock = lock
+    }
+
     var body: some View {
         let metal = Self.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas)
         Group {
