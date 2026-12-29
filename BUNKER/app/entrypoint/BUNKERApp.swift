@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct BUNKERApp: App {
+    @State private var lock = ArchiveLock()
+
     init() {
         let process = ProcessInfo.processInfo
         guard process.environment["XCTestConfigurationFilePath"] == nil,
@@ -12,7 +14,7 @@ struct BUNKERApp: App {
     var body: some Scene {
         Window("BUNKER", id: "archive") {
             if !ProcessInfo.processInfo.environment.keys.contains("XCTestConfigurationFilePath") {
-                ArchivePage()
+                ArchivePage(lock: lock)
                     .frame(minWidth: 890, minHeight: 550)
                     .preferredColorScheme(.dark)
             }
@@ -21,11 +23,24 @@ struct BUNKERApp: App {
         .defaultSize(width: 1220, height: 815)
         .restorationBehavior(.disabled)
         .commands {
+            LockCommands(lock: lock)
             if ArchivePage.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas) {
                 DisplayCommands()
             }
         }
         Settings { DisplaySettings() }
+    }
+}
+
+private struct LockCommands: Commands {
+    let lock: ArchiveLock
+
+    var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button("Заблокировать архив") { lock.lock() }
+                .keyboardShortcut("l", modifiers: .command)
+                .disabled(lock.phase != .open)
+        }
     }
 }
 

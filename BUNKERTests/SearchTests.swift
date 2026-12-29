@@ -152,3 +152,54 @@ import Testing
     let title = report.result(exit: 0).title
     #expect(title == "СОХРАНЕНО ДИАЛОГОВ 3 · ИНДЕКС · 2 ОБНОВЛЕНО · 98 БЕЗ ИЗМЕНЕНИЙ")
 }
+
+@MainActor @Test func manualLockSurvivesRelaunchAndThrottlesAttempts() throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    var item: Data?
+    let store = LockCredential(exists: { item != nil }, create: { item = $0 }, matches: { item == $0 })
+    var lock = ArchiveLock(credential: store, defaults: defaults)
+    let now = Date()
+    func enter(_ text: String, after interval: Double = 0) {
+        for digit in text { lock.input("key." + String(digit), now: now.addingTimeInterval(interval)) }
+    }
+    lock.lock()
+    #expect(lock.phase == .setup)
+    enter("01")
+    lock.input("erase")
+    #expect(lock.count == 1)
+    lock.input("clearCode")
+    enter("012345")
+    #expect(lock.phase == .confirm)
+    enter("000000")
+    #expect(lock.phase == .setup && item == nil)
+    lock.cancel()
+    #expect(lock.phase == .open)
+    lock.lock()
+    enter("012345")
+    enter("012345")
+    lock.cancel()
+    #expect(lock.phase == .locked && lock.count == 0)
+    for _ in 0..<5 { enter("000000") }
+    lock = ArchiveLock(credential: store, defaults: defaults)
+    enter("012345")
+    #expect(lock.phase == .locked)
+    enter("012345", after: 31)
+    #expect(lock.phase == .open)
+    lock.lock()
+    #expect(lock.phase == .locked)
+}
+
+@MainActor @Test func failedKeychainReadCannotUnlock() throws {
+    struct Denied: Error {}
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = LockCredential(exists: { true }, create: { _ in throw Denied() }, matches: { _ in throw Denied() })
+    let lock = ArchiveLock(credential: store, defaults: defaults)
+    lock.lock()
+    for _ in 0..<6 { lock.input("key.1") }
+    lock.cancel()
+    #expect(lock.phase == .locked && lock.error != nil)
+}

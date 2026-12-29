@@ -132,10 +132,11 @@ extension SearchPage {
                                       isFocused: focus == id, suppressDefaultFocusRing: true))
         }
         if let count = frame.count, w >= 840 {
-            ctx.controlTitle("ДИАЛОГИ  \(Panel.count(count))", in: bar, x: right - 390, size: 12, color: dim, limit: 141)
-            ctx.controlTitle("ПРОЕКТЫ  \(Panel.count(frame.projects))", in: bar, x: right - 245, size: 12, color: dim, limit: 113)
+            ctx.controlTitle("ДИАЛОГИ  \(Panel.count(count))", in: bar, x: right - 425, size: 12, color: dim, limit: 141)
+            ctx.controlTitle("ПРОЕКТЫ  \(Panel.count(frame.projects))", in: bar, x: right - 280, size: 12, color: dim, limit: 113)
         }
-        ctx.addRect(CGRect(x: right - 123, y: 14, width: 1, height: 19), fill: rule)
+        ctx.addRect(CGRect(x: right - 158, y: 14, width: 1, height: 19), fill: rule)
+        tool("lock", "lock", "Заблокировать архив ⌘L", right - 137, 9)
         tool("display", "gearshape", "Эффекты дисплея", right - 102, 9)
         tool("open", "folder", "Выбрать архив", right - 67, 9)
         tool("reload", "arrow.clockwise", "Обновить архив", right - 32, 9)

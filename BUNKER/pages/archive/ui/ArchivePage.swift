@@ -11,6 +11,7 @@ struct ArchivePage: View {
     }
 
     private var preferences = DisplayPreferences()
+    let lock: ArchiveLock
     @State private var model = ArchiveModel()
     @State private var started = false
     @State private var navigation = ArchiveNavigation()
@@ -34,15 +35,18 @@ struct ArchivePage: View {
 
     var body: some View {
         Group {
-            if Self.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas) {
-                MetalSearch(model: model, choose: choose, reload: reload, synchronize: synchronize)
+            if lock.phase != .open {
+                LockPanel(lock: lock)
+            } else if Self.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas) {
+                MetalSearch(model: model, choose: choose, reload: reload, synchronize: synchronize, lockArchive: lock.lock)
                     .ignoresSafeArea(.container, edges: .top)
             } else {
                 console
             }
         }
             .environment(\.displayEffects, preferences.current)
-            .onAppear(perform: start)
+            .onAppear { if lock.phase == .open { start() } }
+            .onChange(of: lock.phase) { if lock.phase == .open { start() } }
             .onChange(of: model.transcript?.conversationId) {
                 readingIndex = model.plan.flatMap { plan in plan.anchor.map { plan.blocks[$0].index } } ?? 0
                 if navigation.inspectorOpen { prepareInspector() }

@@ -23,6 +23,7 @@ struct MetalSearch: View {
     let choose: () -> Void
     let reload: () -> Void
     let synchronize: () -> Void
+    let lockArchive: () -> Void
 
     @Environment(\.displayEffects) private var effects
 
@@ -33,6 +34,7 @@ struct MetalSearch: View {
         let state = SearchFrame(model, effects: effects, reduceMotion: reduceMotion, highContrast: contrast == .increased)
         SiloInteractiveSurface(makePage: { SearchPage(model: model) }) { page, canvas in
             displayCommand.page = page
+            page.lockArchive = lockArchive
             page.choose = choose
             page.reload = reload
             page.synchronize = synchronize
@@ -168,6 +170,7 @@ final class SearchPage: ZeroKitPageController {
     let model: ArchiveModel
     var frame: SearchFrame
     weak var canvas: ZeroKitCanvasView?
+    var lockArchive: () -> Void = {}
     var choose: () -> Void = {}
     var reload: () -> Void = {}
     var synchronize: () -> Void = {}
@@ -411,6 +414,7 @@ final class SearchPage: ZeroKitPageController {
             visit(location)
         case "origin", "earlier", "later":
             moveReader(id)
+        case "lock": lockArchive()
         case "display": openDisplay()
         case "help": toggleDisplay(help: true)
         case "open": choose()
@@ -587,6 +591,10 @@ final class SearchPage: ZeroKitPageController {
     func handleKeyDown(_ event: KeyEvent) -> Bool {
         let code = Int(event.keyCode)
         if field.hasMarkedText() || local.hasMarkedText() || filters.input.hasMarkedText() { return false }
+        if code == kVK_ANSI_L, event.modifiers == .command {
+            lockArchive()
+            return true
+        }
         if code == kVK_ANSI_Comma, event.modifiers == .command {
             openDisplay()
             return true
