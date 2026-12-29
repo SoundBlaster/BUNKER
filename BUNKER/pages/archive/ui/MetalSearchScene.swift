@@ -295,7 +295,6 @@ extension SearchPage {
                 let offset = ctx.atlas.measureWidth(text: metadata, role: ControlFont.archive.role, sizePt: 12)
                 if offset + 210 < width { label("· " + Panel.role(role).uppercased(), x + offset + 9, 241, 12, gold) }
             }
-            action("source", "↗ В CHATGPT", CGRect(x: x + width - 109, y: 222, width: 109, height: 29))
             ctx.addRect(CGRect(x: x, y: 267, width: width, height: 1), fill: rule)
             let showNavigation = book.visitedMessage != nil || !plan.matches.isEmpty
             if showNavigation {
@@ -305,9 +304,6 @@ extension SearchPage {
                 let strip = CGRect(x: textRect.minX + 1, y: 270, width: textRect.width - 2, height: 32)
                 ctx.addRect(strip, fill: Ink(0.066, 0.088, 0.084, 1))
                 ctx.controlTitle(title, in: strip, x: x, size: 12, color: gold, limit: width - 96)
-                tool("origin", "arrow.up.to.line", "К исходному фрагменту", textRect.maxX - 112, 272)
-                tool("earlier", "chevron.up", "Назад по переписке", textRect.maxX - 76, 272)
-                tool("later", "chevron.down", "Далее по переписке", textRect.maxX - 40, 272)
             }
             let top: CGFloat = showNavigation ? 308 : 276
             let body = CGRect(x: x, y: top, width: width, height: max(1, textRect.maxY - top - 1))
@@ -369,6 +365,13 @@ extension SearchPage {
             }
             ctx.registerHit(HitRegion(id: "reader", rectPt: body, role: .button, label: hit.title,
                                       value: active.content, isFocused: focus == "reader", suppressDefaultFocusRing: true))
+            // Tab enters the transcript before its external link and fragment controls.
+            action("source", "↗ В CHATGPT", CGRect(x: x + width - 109, y: 222, width: 109, height: 29))
+            if showNavigation {
+                tool("origin", "arrow.up.to.line", "К исходному фрагменту", textRect.maxX - 112, 272)
+                tool("earlier", "chevron.up", "Назад по переписке", textRect.maxX - 76, 272)
+                tool("later", "chevron.down", "Далее по переписке", textRect.maxX - 40, 272)
+            }
         } else if frame.emptyConversation, let hit = frame.selected {
             let notice = "В ДИАЛОГЕ НЕТ СООБЩЕНИЙ"
             label(hit.title, x, 221, 20, light, width)
