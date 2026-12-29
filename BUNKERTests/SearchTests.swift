@@ -77,3 +77,64 @@ import Testing
     #expect(message.indices.filter { message[$0] < 0.9 } == stripes)
     #expect(stripes.allSatisfy { message[$0] > caption[$0] })
 }
+
+@Test func syncEventsRequireACompleteSuccessfulRun() {
+    var report = ArchiveSync.Report()
+    #expect(report.consume("Catalog: private") == nil)
+    #expect(report.consume(#"sync-v1 {"phase":"download","saved":7,"failed":1,"total":10}"#)?.fraction == 0.8)
+    #expect(report.consume(#"sync-v1 {"phase":"index"}"#)?.fraction == nil)
+    #expect(report.consume(#"sync-v1 {"phase":"rag","fragments":390}"#)?.title.contains("390") == true)
+    #expect(report.result(exit: 0).failed)
+    _ = report.consume(#"sync-v1 {"phase":"done"}"#)
+    #expect(report.result(exit: 1).failed)
+    #expect(!report.result(exit: 0).failed)
+    _ = report.consume(#"sync-v1 {"phase":"mismatch"}"#)
+    #expect(report.result(exit: 1).title.contains("АРХИВ"))
+    _ = report.consume(#"sync-v1 {"phase":"indexError"}"#)
+    #expect(report.result(exit: 1).title.contains("ИНДЕКСА"))
+}
+
+@MainActor
+@Test func syncRefreshesSelectedConversationOnce() async throws {
+    let checkout = FileManager.default.temporaryDirectory.appending(path: "Mock checkout " + UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: checkout) }
+    let folder = checkout.appending(path: "account/dialogs")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let ids = [UUID(), UUID()]
+    let items = ids.enumerated().map { ["id": $1.uuidString, "title": "Example \($0)"] }
+    let catalog: [String: Any] = ["projects": [String: String](), "conversations": items]
+    try JSONSerialization.data(withJSONObject: catalog).write(to: folder.deletingLastPathComponent().appending(path: "catalog.json"))
+    for id in ids {
+        let data: [String: Any] = ["conversation_id": id.uuidString, "title": "Example", "messages": []]
+        try JSONSerialization.data(withJSONObject: data).write(to: folder.appending(path: id.uuidString + ".json"))
+    }
+    let makefile = """
+    sync-ui:
+    \t@test "$$CHATGPTDIALOGS_EXPECTED_FOLDER" -ef account/dialogs
+    \t@echo ran >> calls
+    \t@echo 'sync-v1 {"phase":"download","saved":1,"total":1,"failed":0}'
+    \t@for i in 1 2 3 4 5 6 7 8 9 10; do test ! -e acknowledged || break; sleep 0.1; done
+    \t@test -e acknowledged
+    \t@echo 'sync-v1 {"phase":"done"}'
+    """
+    try makefile.write(to: checkout.appending(path: "Makefile"), atomically: true, encoding: .utf8)
+    let model = ArchiveModel()
+    model.open(folder)
+    for _ in 0..<500 where model.loading { try await Task.sleep(for: .milliseconds(10)) }
+    let last = try #require(model.hits.last)
+    model.select(last)
+    let before = model.readingID
+    model.synchronize(checkout: checkout)
+    model.synchronize(checkout: checkout)
+    let ack = checkout.appending(path: "acknowledged")
+    for _ in 0..<500 {
+        if !model.syncing && !model.loading { break }
+        if model.syncStatus?.fraction == 1 { try Data().write(to: ack) }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(model.syncStatus?.failed == false, "Status: \(model.syncStatus?.title ?? "missing")")
+    #expect(!model.syncing)
+    #expect(model.readingID != before)
+    #expect(model.selected?.id == last.id)
+    #expect(try String(contentsOf: checkout.appending(path: "calls"), encoding: .utf8) == "ran\n")
+}

@@ -32,6 +32,7 @@
 		9B123389A1E66D790857405F /* FilterMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2AF664A5B447BE84CFE979 /* FilterMenu.swift */; };
 		9BFCBCAE346FB2188BF5B3C9 /* MetalSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5F82FE6D5FE0E559F7DDE2B /* MetalSearchTests.swift */; };
 		9E38E8E3EBD13F87AFA2FE0C /* Reader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33E1A14E5B267F8810551757 /* Reader.swift */; };
+		A587ADB75DA66E78ACABBC20 /* ArchiveSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C150C08BB50B876307BAC25D /* ArchiveSync.swift */; };
 		AF858C0C79DCBD39F58C944E /* SiloZeroKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0092F4F002E750CFE4C58C6 /* SiloZeroKit */; };
 		BA7469FCC3B529E5246FD221 /* DialogSearch in Frameworks */ = {isa = PBXBuildFile; productRef = FBD11D7003FE264643AF3801 /* DialogSearch */; };
 		BAA7FAC8BECD35079684126C /* SiloInteraction in Frameworks */ = {isa = PBXBuildFile; productRef = EE05C282A09DAD1F6D59F31A /* SiloInteraction */; };
@@ -90,6 +91,7 @@
 		BA2AF664A5B447BE84CFE979 /* FilterMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterMenu.swift; sourceTree = "<group>"; };
 		BDA0949F50E1E015B698DA2D /* Results.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Results.swift; sourceTree = "<group>"; };
 		BE59069A67E9AAD3BB213888 /* ArchiveModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveModel.swift; sourceTree = "<group>"; };
+		C150C08BB50B876307BAC25D /* ArchiveSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveSync.swift; sourceTree = "<group>"; };
 		CA41336A05473B2A247E9A66 /* MetalSearchScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalSearchScene.swift; sourceTree = "<group>"; };
 		D292CCBD4DB1DDC514193A0B /* BUNKERApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BUNKERApp.swift; sourceTree = "<group>"; };
 		DA44F33EDD8A987EF0C86B70 /* BUNKER.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BUNKER.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -224,6 +226,7 @@
 			children = (
 				BE59069A67E9AAD3BB213888 /* ArchiveModel.swift */,
 				52E32BCAF050EEA4739255DF /* ArchiveNavigation.swift */,
+				C150C08BB50B876307BAC25D /* ArchiveSync.swift */,
 			);
 			path = model;
 			sourceTree = "<group>";
@@ -461,6 +464,7 @@
 				853F0384EC6BF7FA359D5235 /* ArchiveModel.swift in Sources */,
 				495AC3BA1441CAC842ADFAFA /* ArchiveNavigation.swift in Sources */,
 				17FD43516578F11A7BFF9D79 /* ArchivePage.swift in Sources */,
+				A587ADB75DA66E78ACABBC20 /* ArchiveSync.swift in Sources */,
 				1B21F396487B21F2562430E8 /* BUNKERApp.swift in Sources */,
 				DB5A0A2A3017BF934C1EB726 /* CRTLens.swift in Sources */,
 				DA1AE4D683305EE51EC2915B /* Console.swift in Sources */,
