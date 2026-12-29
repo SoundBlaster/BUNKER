@@ -254,13 +254,7 @@ extension SearchPage {
         panel(listRect, frame.term.isEmpty ? "НЕДАВНИЕ" : "РЕЗУЛЬТАТЫ", String(frame.hits.count), focus.hasPrefix("hit-"))
         let wide = inspector == nil && textRect.width > 460
         panel(textRect, "ПЕРЕПИСКА", frame.message == nil ? "" : "\(frame.total) СООБЩ.", focus == "reader", reserve: wide ? 129 : 60)
-        if frame.message != nil {
-            tool("inspect", "sidebar.right", inspector == nil ? "Показать инспектор" : "Скрыть инспектор",
-                 textRect.maxX - (wide ? 129 : 60), 167, shortcut: wide ? "ИНСПЕКТОР ⌘I" : "⌘I")
-        }
-        if inspector != nil { tool("close-inspector", "xmark", "Закрыть инспектор", right - 34, 167) }
-        // ZeroKit traverses hit regions in registration order. Emit the header
-        // controls first, then the three panel bodies from left to right.
+        // Register results and reader before the inspector controls for Tab traversal.
         results.updateExtents(content: resultRows.totalHeight, viewport: Float(listRect.height))
         if revealSelection, let index = frame.hits.firstIndex(where: { $0.id == frame.selected?.id }) {
             let top = resultRows.topY(for: index)
@@ -410,6 +404,11 @@ extension SearchPage {
             }
             ctx.registerHit(HitRegion(id: "status", rectPt: textRect, role: .staticText, label: status))
         }
+        if frame.message != nil {
+            tool("inspect", "sidebar.right", inspector == nil ? "Показать инспектор" : "Скрыть инспектор",
+                 textRect.maxX - (wide ? 129 : 60), 167, shortcut: wide ? "ИНСПЕКТОР ⌘I" : "⌘I")
+        }
+        if inspector != nil { tool("close-inspector", "xmark", "Закрыть инспектор", right - 34, 167) }
         if let inspector {
             inspectorRect = CGRect(x: textRect.maxX + ArchiveColumns.gap, y: 197,
                                    width: columns.inspector, height: textRect.height)
@@ -592,7 +591,8 @@ extension SearchPage {
             ctx.registerHit(HitRegion(id: id, rectPt: rect, role: .button,
                                       label: FilterMenuKind(rawValue: id)?.title ?? title,
                                       value: dropdown ? title : nil, isSelected: selected, isFocused: focused,
-                                      isEnabled: active, isInteractive: active, suppressDefaultFocusRing: true))
+                                      isEnabled: active, isInteractive: active, suppressDefaultFocusRing: true,
+                                      focusGroupID: "filters"))
             x = rect.maxX + (dropdown || id == "hybrid" ? 10 : 6)
         }
         for mode in Request.Mode.allCases {

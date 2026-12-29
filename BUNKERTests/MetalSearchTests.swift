@@ -69,8 +69,8 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(initial.hitRegions.filter { $0.id.hasPrefix("hit-") }.count < model.hits.count)
     let firstID = SearchPage.rowID(try #require(model.selected))
     func checkCycle(_ tail: [String]) {
-        let order = ["query", "submit", "exact", "semantic", "hybrid", "project", "role", "period",
-                     "inspect"] + (tail.isEmpty ? [] : ["close-inspector"]) + [firstID, "reader", "source"] + tail + ["help", "display", "open", "reload"]
+        let order = ["query", "submit", "exact", firstID, "reader", "source", "inspect"]
+            + (tail.isEmpty ? [] : ["close-inspector"]) + tail + ["help", "display", "open", "reload"]
         page.setFocus("query")
         for id in order.dropFirst() + ["query"] {
             key(kVK_Tab)
@@ -145,6 +145,10 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     _ = try render()
     key(kVK_ANSI_K, .command)
     #expect(page.focus == "project")
+    key(kVK_Tab)
+    #expect(page.focus == firstID)
+    key(kVK_Tab, .shift)
+    #expect(page.focus == "project")
     key(kVK_RightArrow)
     key(kVK_Return)
     let menu = try render()
@@ -158,9 +162,10 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     key(kVK_Return)
     _ = try render()
     key(kVK_Tab)
-    #expect(page.focus == "inspect")
+    #expect(page.focus == firstID)
     _ = try render()
     key(kVK_Tab, .shift)
+    #expect(page.focus == "period")
     key(kVK_LeftArrow)
     key(kVK_Return)
     key(kVK_DownArrow)

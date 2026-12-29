@@ -170,6 +170,7 @@ final class SearchPage: ZeroKitPageController {
         if filters.input.isEditing { return filters.input }
         return local.isEditing ? local : field.isEditing ? field : nil
     }
+    private var lastFilter: String?
     private(set) var focus = "query"
     var results = ScrollAxisState()
     var reader = ScrollAxisState()
@@ -321,6 +322,7 @@ final class SearchPage: ZeroKitPageController {
             tracePanel = !["hit-", "inspect-"].contains { focus.hasPrefix($0) && id.hasPrefix($0) }
             beamStart = CACurrentMediaTime()
         }
+        if filterIDs.contains(id) { lastFilter = id }
         focus = id
         if id == "project-search" { filters.input.beginEditing() } else { filters.input.endEditing() }
         if id == "query" { field.beginEditing() } else { field.endEditing() }
@@ -450,7 +452,9 @@ final class SearchPage: ZeroKitPageController {
         let group = focus.hasPrefix("hit-") ? "results" : focus.hasPrefix("inspect-") ? "matches" : nil
         let current = group.flatMap { name in stops.first { $0.focusGroupID == name }?.id } ?? focus
         guard let id = FocusCoordinator.nextTabFocus(in: scene, currentID: current, backward: backward) else { return false }
-        if id.hasPrefix("hit-"), let selected = frame.selected {
+        if filterIDs.contains(id), let lastFilter, filterIDs.contains(lastFilter) {
+            setFocus(lastFilter)
+        } else if id.hasPrefix("hit-"), let selected = frame.selected {
             revealSelection = true
             setFocus(Self.rowID(selected))
         } else if id.hasPrefix("inspect-"), let inspector {
