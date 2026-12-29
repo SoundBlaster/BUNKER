@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import Carbon.HIToolbox
 import DialogSearch
 import Metal
@@ -523,5 +524,50 @@ func crtCurvesRailEndsAndRestoresFlatImage() throws {
         #expect(curved.center == flat.center)
         let reset = try rail(0)
         #expect(reset.edge == flat.edge)
+    }
+}
+
+@Test
+func controlFontTuningScalesWithResolvedFace() {
+    let profile = ControlFont(role: .monoMedium, baselineShiftEm: 0.05)
+    for name in ["Menlo", "Helvetica"] {
+        for size: CGFloat in [12, 20] {
+            let font = CTFontCreateWithName(name as CFString, size, nil)
+            let y = profile.baseline(center: 30, font: font)
+            #expect(abs(y - 30 - CTFontGetCapHeight(font) / 2 - size * 0.05) < 0.001)
+        }
+    }
+}
+
+@MainActor
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func displayButtonsCenterCapitalLetters() throws {
+    let model = ArchiveModel()
+    let canvas = try ZeroKitCanvasView(frame: CGRect(x: 0, y: 0, width: 890, height: 550))
+    let page = SearchPage(model: model)
+    canvas.controller = page
+    page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beam: false)), canvas: canvas)
+    page.toggleDisplay()
+    for scale: Float in [1, 2] {
+        let snapshot = try canvas.captureHeadlessSnapshot(scaleOverride: scale, timeOverride: 0)
+        let image = NSBitmapImageRep(cgImage: snapshot.image)
+        let factor = Int(scale)
+        for id in ["defaults", "done", "lines", "lens"] {
+            let region = try #require(snapshot.scene.hitRegions.first { $0.id == id })
+            let box = region.rectPt
+            let top = Int(box.minY) * factor
+            let end = Int(box.maxY) * factor
+            let x = Int(box.minX) * factor
+            // Exclude the border and the adjustment bar. Check actual glyph coverage.
+            let rows = ((top + 4 * factor)..<(end - 4 * factor)).filter { y in
+                ((x + 8 * factor)..<(x + 122 * factor)).contains { col in
+                    (image.colorAt(x: col, y: y)?.greenComponent ?? 0) > 0.45
+                }
+            }
+            let first = try #require(rows.first)
+            let last = try #require(rows.last)
+            let difference = (first - top) - (end - last - 1)
+            #expect(abs(difference) <= 1, "\(id) at \(factor)×")
+        }
     }
 }

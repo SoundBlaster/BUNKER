@@ -148,7 +148,7 @@ final class SearchPage: ZeroKitPageController {
     var choose: () -> Void = {}
     var reload: () -> Void = {}
     let field = ZeroKitTextFieldController(regionID: "query", placeholder: "ПОИСК ПО НАЗВАНИЯМ И СООБЩЕНИЯМ",
-                                          fontSizePt: 17, fontRole: .monoMedium, maxLength: 256)
+                                          fontSizePt: 17, fontRole: ControlFont.archive.role, maxLength: 256)
     let filters = MetalFilters()
     let finish = SiloInteractiveEffects()
     let lens = CRTLens()
@@ -177,7 +177,7 @@ final class SearchPage: ZeroKitPageController {
     var inspectorRect = CGRect.zero
     var localTask: Task<Void, Never>?
     let local = ZeroKitTextFieldController(regionID: "find", placeholder: "В ЭТОЙ БЕСЕДЕ",
-                                          fontSizePt: 14, fontRole: .monoMedium, maxLength: 256)
+                                          fontSizePt: 14, fontRole: ControlFont.archive.role, maxLength: 256)
     var revealInspector = true
     var revealSelection = true
     private var scrolling = "list"

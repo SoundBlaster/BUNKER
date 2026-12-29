@@ -59,7 +59,7 @@ extension SearchPage {
         let left: CGFloat = canvas?.window?.styleMask.contains(.fullScreen) == true ? 15 : 90
         func label(_ value: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ color: Ink,
                    _ limit: CGFloat? = nil, clip: CGRect? = nil) {
-            ctx.drawText(value, xPt: Float(x), yPt: Float(y), role: .monoMedium,
+            ctx.drawText(value, xPt: Float(x), yPt: Float(y), role: ControlFont.archive.role,
                          sizePt: size, color: color, maxWidthPt: limit, clipPt: clip)
         }
         func marked(_ text: String, at x: CGFloat, y: CGFloat, size: CGFloat, width: CGFloat,
@@ -102,8 +102,8 @@ extension SearchPage {
                         border: focus == id ? gold : mint, borderWidthPt: focus == id ? 2 : 1)
             if focus == id { trace(ctx, rect) }
             let size: CGFloat = id == "quote" ? 13 : primary ? 16 : 13
-            let width = ctx.atlas.measureWidth(text: title, role: .monoMedium, sizePt: size)
-            label(title, rect.midX - width / 2, rect.midY - size * 0.61, size, primary ? base : mint)
+            let width = ctx.atlas.measureWidth(text: title, role: ControlFont.archive.role, sizePt: size)
+            ctx.controlTitle(title, in: rect, x: rect.midX - width / 2, size: size, color: primary ? base : mint)
             ctx.registerHit(HitRegion(id: id, rectPt: rect, role: .button, label: title,
                                       isFocused: focus == id, suppressDefaultFocusRing: true))
         }
@@ -124,7 +124,7 @@ extension SearchPage {
             }
             _ = ctx.drawSymbol(name, centerXPt: Float(x + 16), centerYPt: Float(rect.midY),
                                pointSize: 15, color: tint)
-            if let shortcut { label(shortcut, x + 31, y + 7, 12, tint) }
+            if let shortcut { ctx.controlTitle(shortcut, in: rect, x: x + 31, size: 12, color: tint) }
             ctx.registerHit(HitRegion(id: id, rectPt: rect, role: .button, label: title,
                                       isFocused: focus == id, suppressDefaultFocusRing: true))
         }
@@ -150,8 +150,9 @@ extension SearchPage {
         ctx.addRect(query, fill: Ink(0.03, 0.09, 0.11, 1), border: field.isEditing ? mint : blue, borderWidthPt: 1)
         if field.isEditing { trace(ctx, query) }
         _ = ctx.drawSymbol("magnifyingglass", centerXPt: 40, centerYPt: 89, pointSize: 18, color: blue)
-        if field.text.isEmpty { label("⌘ F", query.maxX - 39, 81, 12, dim) }
-        field.drawTextContents(into: ctx, fieldRect: query, textRect: query.insetBy(dx: 46, dy: 8),
+        if field.text.isEmpty { ctx.controlTitle("⌘ F", in: query, x: query.maxX - 39, size: 12, color: dim) }
+        field.drawTextContents(into: ctx, fieldRect: query,
+                               textRect: field.controlTextRect(in: query, dx: 46, dy: 8, context: ctx),
                                textColor: light, placeholderColor: dim, selectionColor: rule, caretColor: mint,
                                caretVisible: canvas?.isCaretBlinkVisible ?? true)
         ctx.registerHit(HitRegion(id: "query", rectPt: query, role: .searchField, label: "Поиск по архиву",
@@ -161,8 +162,10 @@ extension SearchPage {
 
         let anchor = filterStrip(ctx, width: w, hover: hoveredID)
         func footer() {
-            label("■  CHATGPTDIALOGS", 15, h - 40, 12, mint)
-            label(frame.elapsed.map { "\($0) МС" } ?? "ЛОКАЛЬНЫЙ АРХИВ", 152, h - 40, 12, dim)
+            let strip = CGRect(x: 15, y: h - 42, width: w - 30, height: 20)
+            ctx.controlTitle("■  CHATGPTDIALOGS", in: strip, x: 15, size: 12, color: mint)
+            ctx.controlTitle(frame.elapsed.map { "\($0) МС" } ?? "ЛОКАЛЬНЫЙ АРХИВ",
+                             in: strip, x: 152, size: 12, color: dim)
             let hints: String
             if focus == "find" || focus.hasPrefix("inspect-") || ["following", "quote", "previous", "next"].contains(focus) {
                 hints = "ИНСПЕКТОР   ↑↓ ВЫБОР   ↵ ПЕРЕЙТИ   ⇧⌘C ЦИТАТА   ESC ЗАКРЫТЬ"
@@ -175,20 +178,20 @@ extension SearchPage {
             } else {
                 hints = "⌘F ПОИСК   ⌘K ФИЛЬТРЫ   ↑↓ ВЫБОР   ESC НАЗАД"
             }
-            let hintWidth = ctx.atlas.measureWidth(text: hints, role: .monoMedium, sizePt: 12)
+            let hintWidth = ctx.atlas.measureWidth(text: hints, role: ControlFont.archive.role, sizePt: 12)
             let parts = hints.components(separatedBy: "   ")
             let start = right - 104 - hintWidth
-            ctx.addRect(CGRect(x: start - 6, y: h - 42, width: CGFloat(parts[0].count) * 7.4 + 12, height: 20), fill: mint)
-            label(parts[0], start, h - 40, 12, base)
-            label(String(hints.dropFirst(parts[0].count + 3)), start + CGFloat(parts[0].count + 3) * 7.3, h - 40, 12, dim)
-            label("⌘/ КЛАВИШИ", right - 84, h - 40, 12, blue)
-            ctx.registerHit(HitRegion(id: "help", rectPt: CGRect(x: right - 96, y: h - 47, width: 96, height: 30),
-                                      role: .button, label: "Клавиатура ⌘/", isFocused: focus == "help",
-                                      suppressDefaultFocusRing: true))
-            if focus == "help" {
-                ctx.addRect(CGRect(x: right - 96, y: h - 47, width: 96, height: 30), fill: .zero,
-                            border: gold, borderWidthPt: 1)
-            }
+            let badgeWidth = ctx.atlas.measureWidth(text: parts[0], role: ControlFont.archive.role, sizePt: 12)
+            let gap = ctx.atlas.measureWidth(text: "   ", role: ControlFont.archive.role, sizePt: 12)
+            ctx.addRect(CGRect(x: start - 6, y: strip.minY, width: badgeWidth + 12, height: strip.height), fill: mint)
+            ctx.controlTitle(parts[0], in: strip, x: start, size: 12, color: base)
+            ctx.controlTitle(String(hints.dropFirst(parts[0].count + 3)), in: strip,
+                             x: start + badgeWidth + gap, size: 12, color: dim)
+            let help = CGRect(x: right - 96, y: h - 47, width: 96, height: 30)
+            ctx.controlTitle("⌘/ КЛАВИШИ", in: help, x: right - 84, size: 12, color: blue)
+            ctx.registerHit(HitRegion(id: "help", rectPt: help, role: .button, label: "Клавиатура ⌘/",
+                                      isFocused: focus == "help", suppressDefaultFocusRing: true))
+            if focus == "help" { ctx.addRect(help, fill: .zero, border: gold, borderWidthPt: 1) }
             if returnFocus != nil {
                 ctx.activeModalMinZOrder = 10
                 ctx.withLayer(.menuOverlay) {
@@ -219,14 +222,14 @@ extension SearchPage {
             ctx.addRect(header, fill: wash)
             ctx.addRect(box.union(header), fill: .zero, border: active ? mint : rule, borderWidthPt: 1)
             if active && tracePanel { trace(ctx, box.union(header)) }
-            label(title, box.minX + 12, 173, 14, mint)
-            let length = ctx.atlas.measureWidth(text: count, role: .monoMedium, sizePt: 13)
+            ctx.controlTitle(title, in: header, x: box.minX + 12, size: 14, color: mint)
+            let length = ctx.atlas.measureWidth(text: count, role: ControlFont.archive.role, sizePt: 13)
             let end = box.maxX - length - reserve - 14
-            let start = box.minX + 30 + ctx.atlas.measureWidth(text: title, role: .monoMedium, sizePt: 14)
+            let start = box.minX + 30 + ctx.atlas.measureWidth(text: title, role: ControlFont.archive.role, sizePt: 14)
             if end > start + 24 {
                 label(String(repeating: "╱", count: Int((end - start) / 7)), start, 175, 10, rule, end - start - 10)
             }
-            label(count, end, 174, 13, light)
+            ctx.controlTitle(count, in: header, x: end, size: 13, color: light)
         }
         panel(listRect, frame.term.isEmpty ? "НЕДАВНИЕ" : "РЕЗУЛЬТАТЫ", String(frame.hits.count), focus.hasPrefix("hit-"))
         let wide = inspector == nil && textRect.width > 460
@@ -262,7 +265,7 @@ extension SearchPage {
             ctx.addRect(CGRect(x: row.minX, y: row.maxY - 1, width: row.width, height: 1), fill: rule, clipPt: clip)
             label(String(format: "%02d", i + 1), 27, y + 13, 13, mint, clip: clip)
             marked(hit.title, at: 57, y: y + 11, size: 16, width: row.width - 57,
-                   clip: clip, term: frame.term, role: .monoMedium, ink: light)
+                   clip: clip, term: frame.term, role: ControlFont.archive.role, ink: light)
             if let snippet = hit.snippet, hit.role != "title" {
                 let text = snippet.split(whereSeparator: \.isWhitespace).joined(separator: " ")
                 let lines = ctx.atlas.wrapLines(text: text, role: .mono, sizePt: 13, maxWidthPt: row.width - 57)
@@ -286,7 +289,7 @@ extension SearchPage {
             let metadata = [hit.project, Panel.date(hit.updated)].compactMap { $0 }.joined(separator: " / ")
             label(metadata, x, 241, 12, dim, width - 118)
             if let role = hit.role {
-                let offset = ctx.atlas.measureWidth(text: metadata, role: .monoMedium, sizePt: 12)
+                let offset = ctx.atlas.measureWidth(text: metadata, role: ControlFont.archive.role, sizePt: 12)
                 if offset + 210 < width { label("· " + Panel.role(role).uppercased(), x + offset + 9, 241, 12, gold) }
             }
             action("source", "↗ В CHATGPT", CGRect(x: x + width - 109, y: 222, width: 109, height: 29))
@@ -296,9 +299,9 @@ extension SearchPage {
                 let index = book.fragment ?? plan.matches.firstIndex(of: plan.anchor ?? -1) ?? 0
                 let title = book.visitedMessage.map { "СООБЩЕНИЕ \($0 + 1) / \(frame.total)" }
                     ?? "ФРАГМЕНТ \(index + 1) / \(plan.matches.count)"
-                ctx.addRect(CGRect(x: textRect.minX + 1, y: 270, width: textRect.width - 2, height: 32),
-                            fill: Ink(0.066, 0.088, 0.084, 1))
-                label(title, x, 278, 12, gold, width - 96)
+                let strip = CGRect(x: textRect.minX + 1, y: 270, width: textRect.width - 2, height: 32)
+                ctx.addRect(strip, fill: Ink(0.066, 0.088, 0.084, 1))
+                ctx.controlTitle(title, in: strip, x: x, size: 12, color: gold, limit: width - 96)
                 tool("origin", "arrow.up.to.line", "К исходному фрагменту", textRect.maxX - 112, 272)
                 tool("earlier", "chevron.up", "Назад по переписке", textRect.maxX - 76, 272)
                 tool("later", "chevron.down", "Далее по переписке", textRect.maxX - 40, 272)
@@ -330,9 +333,9 @@ extension SearchPage {
                     if let time = message.createTime, width >= 251 {
                         let stamp = Date(timeIntervalSince1970: time).formatted(.dateTime.day().month().year()
                             .hour().minute().locale(Locale(identifier: "ru_RU"))).uppercased()
-                        let length = ctx.atlas.measureWidth(text: stamp, role: .monoMedium, sizePt: 12)
+                        let length = ctx.atlas.measureWidth(text: stamp, role: ControlFont.archive.role, sizePt: 12)
                         label(stamp, body.maxX - length, y + 16, 12, dim, clip: body)
-                        let start = x + 40 + ctx.atlas.measureWidth(text: role, role: .monoMedium, sizePt: 12)
+                        let start = x + 40 + ctx.atlas.measureWidth(text: role, role: ControlFont.archive.role, sizePt: 12)
                         let end = body.maxX - length - 9
                         if end > start {
                             ctx.addRect(CGRect(x: start, y: y + 23, width: end - start, height: 1),
@@ -397,8 +400,9 @@ extension SearchPage {
             if local.isEditing { trace(ctx, input) }
             _ = ctx.drawSymbol("magnifyingglass", centerXPt: Float(input.minX + 16), centerYPt: Float(input.midY),
                                pointSize: 13, color: mint)
-            if local.text.isEmpty { label("⇧⌘F", input.maxX - 30, 263, 11, dim) }
-            local.drawTextContents(into: ctx, fieldRect: input, textRect: input.insetBy(dx: 32, dy: 6),
+            if local.text.isEmpty { ctx.controlTitle("⇧⌘F", in: input, x: input.maxX - 30, size: 11, color: dim) }
+            local.drawTextContents(into: ctx, fieldRect: input,
+                                   textRect: local.controlTextRect(in: input, dx: 32, dy: 6, context: ctx),
                                    textColor: light, placeholderColor: dim, selectionColor: rule, caretColor: mint,
                                    caretVisible: canvas?.isCaretBlinkVisible ?? true)
             ctx.registerHit(HitRegion(id: "find", rectPt: input, role: .searchField, label: "В этой беседе",
@@ -406,7 +410,7 @@ extension SearchPage {
             if !local.text.isEmpty { tool("clear-find", "xmark", "Очистить поиск в беседе", input.maxX - 32, 256) }
             label(inspector.term.isEmpty ? "СООБЩЕНИЯ" : "СОВПАДЕНИЯ", input.minX, 298, 12, dim)
             let position = inspector.searching ? "…" : inspector.count == 0 ? "0" : "\(inspector.cursor + 1) / \(inspector.count)"
-            let length = ctx.atlas.measureWidth(text: position, role: .monoMedium, sizePt: 12)
+            let length = ctx.atlas.measureWidth(text: position, role: ControlFont.archive.role, sizePt: 12)
             label(position, input.maxX - 70 - min(length, 80), 298, 12, gold, 80)
             tool("previous", "chevron.up", "Предыдущее", input.maxX - 64, 291)
             tool("next", "chevron.down", "Следующее", input.maxX - 32, 291)
@@ -483,7 +487,7 @@ extension SearchPage {
             ctx.drawText(value, xPt: Float((area.midX - width / 2).rounded()), yPt: Float(y),
                          role: role, sizePt: size, color: color, clipPt: area)
         }
-        centered(title, at: top, size: 19, role: .monoMedium, color: light)
+        centered(title, at: top, size: 19, role: ControlFont.archive.role, color: light)
         if case .pending = notice {
             let orbit = CGRect(x: area.midX - 8, y: top - 29, width: 16, height: 16)
             ctx.addRect(orbit, fill: .zero, border: mint, borderWidthPt: 1)
@@ -492,7 +496,7 @@ extension SearchPage {
         for (i, line) in lines.enumerated() {
             centered(line.text, at: top + 35 + CGFloat(i * 21), size: 14, role: .mono, color: dim)
         }
-        let widths = actions.map { ctx.atlas.measureWidth(text: $0.title, role: .monoMedium, sizePt: 13) + 24 }
+        let widths = actions.map { ctx.atlas.measureWidth(text: $0.title, role: ControlFont.archive.role, sizePt: 13) + 24 }
         var x = (area.midX - (widths.reduce(0, +) + CGFloat(max(0, actions.count - 1) * 16)) / 2).rounded()
         for (action, width) in zip(actions, widths) {
             let id = action.rawValue
@@ -501,8 +505,7 @@ extension SearchPage {
             ctx.addRect(box, radiusPt: 5, fill: focused || hover == id ? wash : Ink(0.09, 0.12, 0.13, 1),
                         border: focused ? gold : .zero, borderWidthPt: focused ? 1 : 0)
             if focused { trace(ctx, box) }
-            ctx.drawText(action.title, xPt: Float(x + 12), yPt: Float(box.minY + 5),
-                         role: .monoMedium, sizePt: 13, color: focused ? gold : light)
+            ctx.controlTitle(action.title, in: box, x: x + 12, size: 13, color: focused ? gold : light)
             ctx.registerHit(HitRegion(id: id, rectPt: box, role: .button, label: action.title,
                                       isFocused: focused, suppressDefaultFocusRing: true))
             x += width + 16
@@ -535,7 +538,7 @@ extension SearchPage {
                 trace(ctx, rect)
             }
             let size: CGFloat = 13
-            let textWidth = ctx.atlas.measureWidth(text: title, role: .monoMedium, sizePt: size)
+            let textWidth = ctx.atlas.measureWidth(text: title, role: ControlFont.archive.role, sizePt: size)
             let left = dropdown ? x + 31 : max(x + 3, rect.midX - textWidth / 2)
             if let kind = FilterMenuKind(rawValue: id) {
                 _ = ctx.drawSymbol(kind.symbol, centerXPt: Float(x + 16), centerYPt: Float(rect.midY),
@@ -545,8 +548,8 @@ extension SearchPage {
                 _ = ctx.drawSymbol("line.3.horizontal.decrease.circle", centerXPt: Float(rect.midX),
                                    centerYPt: Float(rect.midY), pointSize: 15, color: color)
             } else {
-                ctx.drawText(title, xPt: Float(left), yPt: 129, role: .monoMedium, sizePt: size,
-                             color: color, maxWidthPt: length - (dropdown ? 52 : 6))
+                ctx.controlTitle(title, in: rect, x: left, size: size, color: color,
+                                 limit: length - (dropdown ? 52 : 6))
             }
             if dropdown {
                 let opened = filters.kind?.rawValue == id
@@ -599,7 +602,8 @@ extension SearchPage {
         if searchable {
             let input = CGRect(x: x + 7, y: top + 7, width: width - 14, height: 36)
             ctx.addRect(input, fill: wash, border: mint, borderWidthPt: 1)
-            filters.input.drawTextContents(into: ctx, fieldRect: input, textRect: input.insetBy(dx: 9, dy: 7),
+            filters.input.drawTextContents(into: ctx, fieldRect: input,
+                                           textRect: filters.input.controlTextRect(in: input, dx: 9, dy: 7, context: ctx),
                                            textColor: light, placeholderColor: dim, selectionColor: rule,
                                            caretColor: mint, caretVisible: canvas?.isCaretBlinkVisible ?? true, layer: .menuOverlay)
             ctx.registerHit(HitRegion(id: "project-search", rectPt: input, zOrder: 11, role: .searchField,
@@ -608,8 +612,7 @@ extension SearchPage {
         }
         let picker = filters.picker
         if picker.matches.isEmpty {
-            ctx.drawText("СОВПАДЕНИЙ НЕТ", xPt: Float(x + 14), yPt: Float(clip.minY + 7),
-                         role: .monoMedium, sizePt: 13, color: dim)
+            ctx.controlTitle("СОВПАДЕНИЙ НЕТ", in: clip, x: x + 14, size: 13, color: dim)
         }
         let first = max(0, Int(filters.scroll.offset / MetalFilters.row))
         for i in picker.matches.indices.dropFirst(first).prefix(capacity + 1) {
@@ -626,8 +629,8 @@ extension SearchPage {
                 trace(ctx, CGRect(x: rect.minX, y: y, width: 3, height: stride), stripe: clip)
             }
             let check = index == picker.selected ? "◆ " : "  "
-            ctx.drawText(check + picker.options[index].uppercased(), xPt: Float(x + 13), yPt: Float(y + 7),
-                         role: .monoMedium, sizePt: 14, color: cursor ? mint : light, maxWidthPt: width - 28, clipPt: clip)
+            ctx.controlTitle(check + picker.options[index].uppercased(), in: rect, x: x + 13, size: 14,
+                             color: cursor ? mint : light, limit: width - 28, clip: clip)
             ctx.registerHit(HitRegion(id: id, rectPt: hit, zOrder: 11, label: picker.options[index],
                                       isSelected: index == picker.selected, isFocused: cursor && !searchable,
                                       suppressDefaultFocusRing: true))
@@ -694,13 +697,14 @@ extension SearchPage {
 
     private func keyboardPanel(_ ctx: RenderContext, _ size: CGSize) {
         let box = modal(ctx, size, height: 514, width: 816)
-        ctx.addRect(CGRect(origin: box.origin, size: CGSize(width: box.width, height: 40)), fill: mint)
+        let header = CGRect(origin: box.origin, size: CGSize(width: box.width, height: 40))
+        ctx.addRect(header, fill: mint)
         func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ font: CGFloat, _ color: Ink) {
             ctx.drawText(value, xPt: Float(box.minX + x), yPt: Float(box.minY + y),
-                         role: .monoMedium, sizePt: font, color: color)
+                         role: ControlFont.archive.role, sizePt: font, color: color)
         }
-        text("КЛАВИАТУРА", 18, 9, 18, base)
-        text("ESC   ЗАКРЫТЬ", 701, 13, 12, base)
+        ctx.controlTitle("КЛАВИАТУРА", in: header, x: box.minX + 18, size: 18, color: base)
+        ctx.controlTitle("ESC   ЗАКРЫТЬ", in: header, x: box.minX + 701, size: 12, color: base)
         ctx.registerHit(HitRegion(id: "done", rectPt: CGRect(x: box.maxX - 130, y: box.minY, width: 130, height: 40),
                                   zOrder: 12, role: .button, label: "Закрыть", isFocused: true, suppressDefaultFocusRing: true))
         ctx.addRect(CGRect(x: box.midX, y: box.minY + 54, width: 1, height: 412), fill: rule)
@@ -726,7 +730,7 @@ extension SearchPage {
         let box = modal(ctx, viewport, height: 444, width: 500)
         func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ ink: Ink, size: CGFloat = 14) {
             ctx.drawText(value, xPt: Float(box.minX + x), yPt: Float(box.minY + y),
-                         role: .monoMedium, sizePt: size, color: ink)
+                         role: ControlFont.archive.role, sizePt: size, color: ink)
         }
         text("ЭФФЕКТЫ ДИСПЛЕЯ", 22, 18, mint, size: 17)
         let values = frame.effects
@@ -740,28 +744,31 @@ extension SearchPage {
             let ink = !enabled ? dim : active ? gold : light
             ctx.addRect(rect, fill: active ? wash : base, border: active ? gold : rule, borderWidthPt: 1)
             if active { trace(ctx, rect) }
+            func rowText(_ title: String, _ offset: CGFloat, _ tint: Ink) {
+                ctx.controlTitle(title, in: rect, x: box.minX + offset, size: 14, color: tint)
+            }
             let title: String
             switch id {
             case "glow", "lines", "lens":
                 let level = values.level(id)
                 title = id == "lens" ? "CRT-ЛИНЗА" : id == "glow" ? "СВЕЧЕНИЕ" : "ПОЛОСЫ"
                 if enabled {
-                    text("−", 150, y + 11, ink)
+                    rowText("−", 150, ink)
                     for j in 0..<20 {
                         ctx.addRect(CGRect(x: rect.minX + 152 + CGFloat(j * 10), y: rect.minY + 14, width: 7, height: 14),
                                     fill: j < Int((level * 20).rounded()) ? mint : rule)
                     }
-                    text("+", 386, y + 11, ink)
-                    text("\(Int((level * 100).rounded()))%", 426, y + 11, ink)
-                } else { text("ПОВЫШЕННЫЙ КОНТРАСТ", 173, y + 11, dim) }
+                    rowText("+", 386, ink)
+                    rowText("\(Int((level * 100).rounded()))%", 426, ink)
+                } else { rowText("ПОВЫШЕННЫЙ КОНТРАСТ", 173, dim) }
             case "beam":
                 title = "ЛУЧ"
-                text(enabled ? (values.beam ? "ВКЛ" : "ВЫКЛ") : "УМЕНЬШЕНИЕ ДВИЖЕНИЯ", 173, y + 11, ink)
+                rowText(enabled ? (values.beam ? "ВКЛ" : "ВЫКЛ") : "УМЕНЬШЕНИЕ ДВИЖЕНИЯ", 173, ink)
             case "preview": title = "BUNKER  /  АБВ 012      ↵ ПОВТОРИТЬ ЛУЧ"
             case "defaults": title = "СБРОСИТЬ"
             default: title = "ЗАКРЫТЬ    ESC"
             }
-            text(title, x + 14, y + 11, id == "preview" ? mint : ink)
+            rowText(title, x + 14, id == "preview" ? mint : ink)
             let value: String? = switch id {
             case "glow", "lines", "lens": "\(Int(((values.level(id)) * 100).rounded()))%"
             case "beam": values.beam ? "Вкл" : "Выкл"

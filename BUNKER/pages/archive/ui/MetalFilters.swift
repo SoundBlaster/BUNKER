@@ -18,7 +18,7 @@ extension Request.Mode {
 @MainActor
 final class MetalFilters {
     let input = ZeroKitTextFieldController(regionID: "project-search", placeholder: "ПОИСК ПРОЕКТА",
-                                           fontSizePt: 14, fontRole: .monoMedium, maxLength: 256)
+                                           fontSizePt: 14, fontRole: ControlFont.archive.role, maxLength: 256)
     var kind: FilterMenuKind?
     var picker = SiloSelectState(options: [], selected: nil)
     var scroll = ScrollAxisState()
