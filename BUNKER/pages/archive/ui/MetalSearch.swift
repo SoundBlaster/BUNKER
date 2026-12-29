@@ -189,6 +189,7 @@ final class SearchPage: ZeroKitPageController {
     private var resumeReader: UUID?
     var saveEffect: (String, Any) -> Void = { UserDefaults.standard.set($1, forKey: $0) }
     let display = DisplayPanel()
+    let panels = SearchPanels()
     static let controls = DisplayPanel.rows.map(\.id)
     var textInputDelegate: ZeroKitTextInputDelegate? {
         if filters.input.isEditing { return filters.input }

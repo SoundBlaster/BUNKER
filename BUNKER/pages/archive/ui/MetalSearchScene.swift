@@ -170,58 +170,7 @@ extension SearchPage {
 
         let anchor = filterStrip(ctx, width: w, hover: hoveredID)
         func footer() {
-            let strip = CGRect(x: 15, y: h - 42, width: w - 30, height: 20)
-            ctx.controlTitle("■  CHATGPTDIALOGS", in: strip, x: 15, size: 12, color: mint)
-            if let status = frame.syncStatus {
-                let tint = status.failed ? gold : mint
-                let inset: CGFloat = syncOrbitStart == nil ? 0 : 24
-                if let syncOrbitStart {
-                    let orbit = CGRect(x: 152, y: strip.midY - 8, width: 16, height: 16)
-                    ctx.addRect(orbit, fill: .zero, border: rule, borderWidthPt: 1)
-                    trace(ctx, orbit, tint: tint, orbitStart: syncOrbitStart)
-                }
-                let limit = right - (status.fraction == nil ? 268 : 484) - inset
-                ctx.controlTitle(status.title, in: strip, x: 152 + inset, size: 12, color: tint, limit: limit)
-                if let fraction = status.fraction {
-                    for index in 0..<20 {
-                        let rect = CGRect(x: right - 318 + CGFloat(index * 10), y: strip.minY + 4, width: 7, height: 12)
-                        let lit = index < Int(fraction * 20)
-                        ctx.addRect(rect, fill: lit ? mint : rule)
-                        if lit { scaleLines(ctx, in: rect) }
-                    }
-                }
-                ctx.registerHit(HitRegion(id: "sync-status", rectPt: CGRect(x: 152, y: strip.minY,
-                    width: right - 260, height: strip.height), role: .staticText, label: status.title))
-            } else {
-                ctx.controlTitle(frame.elapsed.map { "\($0) МС" } ?? "ЛОКАЛЬНЫЙ АРХИВ",
-                                 in: strip, x: 152, size: 12, color: dim)
-                let hints: String
-                if focus == "find" || focus.hasPrefix("inspect-") || ["following", "quote", "previous", "next"].contains(focus) {
-                    hints = "ИНСПЕКТОР   ↑↓ ВЫБОР   ↵ ПЕРЕЙТИ   ⇧⌘C ЦИТАТА   ESC ЗАКРЫТЬ"
-                } else if focus == "reader" {
-                    hints = "ТЕКСТ   ↑↓ СТРОКИ   N ФРАГМЕНТ   ⌘I ИНСПЕКТОР   ⇧⌘F В БЕСЕДЕ"
-                } else if filterIDs.contains(focus) {
-                    hints = "ФИЛЬТРЫ   ←→ ВЫБОР   ↵ ОТКРЫТЬ   ⌘0 СБРОС   ESC НАЗАД"
-                } else if focus == "query" {
-                    hints = "ПОИСК   ↵ СПИСОК   ⌘K ФИЛЬТРЫ   ⌘1–3 РЕЖИМ   ESC ОЧИСТИТЬ"
-                } else {
-                    hints = "⌘F ПОИСК   ⌘K ФИЛЬТРЫ   ↑↓ ВЫБОР   ESC НАЗАД"
-                }
-                let hintWidth = ctx.atlas.measureWidth(text: hints, role: ControlFont.archive.role, sizePt: 12)
-                let parts = hints.components(separatedBy: "   ")
-                let start = right - 104 - hintWidth
-                let badgeWidth = ctx.atlas.measureWidth(text: parts[0], role: ControlFont.archive.role, sizePt: 12)
-                let gap = ctx.atlas.measureWidth(text: "   ", role: ControlFont.archive.role, sizePt: 12)
-                ctx.addRect(CGRect(x: start - 6, y: strip.minY, width: badgeWidth + 12, height: strip.height), fill: mint)
-                ctx.controlTitle(parts[0], in: strip, x: start, size: 12, color: base)
-                ctx.controlTitle(String(hints.dropFirst(parts[0].count + 3)), in: strip,
-                                 x: start + badgeWidth + gap, size: 12, color: dim)
-            }
-            let help = CGRect(x: right - 96, y: h - 47, width: 96, height: 30)
-            ctx.controlTitle("⌘/ СПРАВКА", in: help, x: right - 84, size: 12, color: blue)
-            ctx.registerHit(HitRegion(id: "help", rectPt: help, role: .button, label: "Справка ⌘/",
-                                      isFocused: focus == "help", suppressDefaultFocusRing: true))
-            if focus == "help" { ctx.addRect(help, fill: .zero, border: gold, borderWidthPt: 1) }
+            drawFooter(ctx, strip: CGRect(x: 15, y: h - 47, width: w - 30, height: 30))
             if returnFocus != nil {
                 ctx.activeModalMinZOrder = 10
                 ctx.withLayer(.menuOverlay) {
@@ -402,9 +351,7 @@ extension SearchPage {
             if !frame.waiting || activityStart != nil {
                 let inset: CGFloat = frame.waiting ? 30 : 0
                 if frame.waiting {
-                    let orbit = CGRect(x: x, y: 222, width: 16, height: 16)
-                    ctx.addRect(orbit, fill: .zero, border: mint, borderWidthPt: 1)
-                    trace(ctx, orbit, tint: mint, orbitStart: activityStart)
+                    drawActivity(ctx, at: CGPoint(x: x, y: 222))
                 }
                 ctx.drawWrappedText(status, xPt: Float(x + inset), yPt: 222, maxWidthPt: Float(width - inset), role: .mono,
                                 sizePt: 15, maxLines: 5, color: frame.error == nil ? dim : gold)
@@ -517,45 +464,106 @@ extension SearchPage {
 }
 
 extension SearchPage {
+
+    private var footerHints: String {
+        let hints: String
+        if focus == "find" || focus.hasPrefix("inspect-") || ["following", "quote", "previous", "next"].contains(focus) {
+            hints = "ИНСПЕКТОР   ↑↓ ВЫБОР   ↵ ПЕРЕЙТИ   ⇧⌘C ЦИТАТА   ESC ЗАКРЫТЬ"
+        } else if focus == "reader" {
+            hints = "ТЕКСТ   ↑↓ СТРОКИ   N ФРАГМЕНТ   ⌘I ИНСПЕКТОР   ⇧⌘F В БЕСЕДЕ"
+        } else if filterIDs.contains(focus) {
+            hints = "ФИЛЬТРЫ   ←→ ВЫБОР   ↵ ОТКРЫТЬ   ⌘0 СБРОС   ESC НАЗАД"
+        } else if focus == "query" {
+            hints = "ПОИСК   ↵ СПИСОК   ⌘K ФИЛЬТРЫ   ⌘1–3 РЕЖИМ   ESC ОЧИСТИТЬ"
+        } else {
+            hints = "⌘F ПОИСК   ⌘K ФИЛЬТРЫ   ↑↓ ВЫБОР   ESC НАЗАД"
+        }
+        return hints
+    }
+
+    private func drawFooter(_ ctx: RenderContext, strip: CGRect) {
+        let layout = panels.footer(ctx, width: strip.width, frame: frame,
+                                   activity: syncOrbitStart != nil, hints: footerHints)
+        let placement = SiloScenePlacement(origin: strip.origin)
+        panels.renderer.draw(layout.scene, into: ctx, placement: placement, textures: nil) { label in
+            let tint = label.ink == .background ? base : label.ink == .highlight ? blue : label.color
+            let limit = self.frame.syncStatus != nil && (label.ink == .phosphor || label.ink == .amber) && label.frame.minX > strip.minX
+                ? label.frame.width : nil
+            ctx.controlTitle(label.value, in: label.frame, x: label.frame.minX, size: label.size, color: tint, limit: limit)
+        }
+        if let status = frame.syncStatus {
+            if let syncOrbitStart {
+                drawOrbit(ctx, layout, placement, tint: status.failed ? gold : mint, start: syncOrbitStart)
+            }
+            if status.fraction != nil, finish.phosphor.lines > 0 {
+                for element in layout.scene.elements where element.ink == .phosphor {
+                    if case let .fill(segment) = element.primitive { scaleLines(ctx, in: placement.rect(segment)) }
+                }
+            }
+            let area = CGRect(x: strip.minX + 137, y: strip.minY + 5, width: strip.maxX - 260, height: 20)
+            ctx.registerHit(HitRegion(id: "sync-status", rectPt: area, role: .staticText, label: status.title))
+        }
+        for target in layout.targets {
+            let rect = placement.rect(target.frame)
+            let active = focus == target.id
+            ctx.registerHit(HitRegion(id: target.id, rectPt: rect, role: .button, label: target.label,
+                                      isFocused: active, suppressDefaultFocusRing: true))
+            if active { ctx.addRect(rect, fill: .zero, border: gold, borderWidthPt: 1) }
+        }
+    }
+
+    private func drawActivity(_ ctx: RenderContext, at point: CGPoint) {
+        let placement = SiloScenePlacement(origin: point)
+        panels.renderer.draw(panels.indicator.scene, into: ctx, placement: placement, textures: nil)
+        drawOrbit(ctx, panels.indicator, placement, tint: mint, start: activityStart)
+    }
+
+    private func drawOrbit(_ ctx: RenderContext, _ layout: SiloLayout, _ placement: SiloScenePlacement,
+                           tint: Ink, start: CFTimeInterval?) {
+        guard let start, let contour = layout.scene.elements.first(where: { $0.traceID == SiloActivityIndicator.traceID }),
+              case let .outline(box, _) = contour.primitive else { return }
+        trace(ctx, placement.rect(box), tint: tint, orbitStart: start)
+    }
+
     private func drawNotice(_ notice: SearchNotice, in area: CGRect, ctx: RenderContext, hover: String?) {
         let (title, detail) = notice.content
         ctx.registerHit(HitRegion(id: "status", rectPt: area, role: .staticText, label: title, value: detail))
         if case .pending = notice, activityStart == nil { return }
         let lines = ctx.atlas.wrapLines(text: detail, role: .mono, sizePt: 14, maxWidthPt: 490, maxLines: 3)
-        let actions = notice.actions
-        let buttons: CGFloat = actions.isEmpty ? 0 : 29
-        let textHeight: CGFloat = detail.isEmpty ? 23 : 35 + CGFloat(lines.count * 21)
-        let top = min(area.maxY - textHeight - (actions.isEmpty ? 0 : 53),
-                      (area.midY - (textHeight + buttons) / 2).rounded())
-        func centered(_ value: String, at y: CGFloat, size: CGFloat, role: FontRole, color: Ink) {
-            let width = ctx.atlas.measureWidth(text: value, role: role, sizePt: size)
-            ctx.drawText(value, xPt: Float((area.midX - width / 2).rounded()), yPt: Float(y),
-                         role: role, sizePt: size, color: color, clipPt: area)
+        let actions = notice.actions.map { action in
+            let width = ctx.atlas.measureWidth(text: action.title, role: ControlFont.archive.role, sizePt: 13)
+            return SiloDialog.Action(action.title, id: action.rawValue, titleWidth: width)
         }
-        centered(title, at: top, size: 19, role: ControlFont.archive.role, color: light)
-        if case .pending = notice {
-            let orbit = CGRect(x: area.midX - 8, y: top - 29, width: 16, height: 16)
-            ctx.addRect(orbit, fill: .zero, border: mint, borderWidthPt: 1)
-            trace(ctx, orbit, tint: mint, orbitStart: activityStart)
+        let pending: Bool
+        if case .pending = notice { pending = true } else { pending = false }
+        let layout = SiloLayout(size: area.size) {
+            SiloDialog(title, detailLines: detail.isEmpty ? [] : lines.map(\.text), actions: actions,
+                       focusedID: focus, activity: pending)
         }
-        for (i, line) in lines.enumerated() {
-            centered(line.text, at: top + 35 + CGFloat(i * 21), size: 14, role: .mono, color: dim)
-        }
-        let widths = actions.map { ctx.atlas.measureWidth(text: $0.title, role: ControlFont.archive.role, sizePt: 13) + 24 }
-        var x = (area.midX - (widths.reduce(0, +) + CGFloat(max(0, actions.count - 1) * 16)) / 2).rounded()
-        for (action, width) in zip(actions, widths) {
-            let id = action.rawValue
-            let box = CGRect(x: x, y: top + textHeight + 28, width: width, height: 26)
+        let placement = SiloScenePlacement(origin: area.origin, clip: area)
+        for target in layout.targets {
+            let id = target.id
+            let box = placement.rect(target.frame)
             let focused = focus == id
             let stroke = focused ? gold : .zero
             ctx.addRect(box, radiusPt: 5, fill: focused || hover == id ? wash : Ink(0.09, 0.12, 0.13, 1),
                         border: stroke, borderWidthPt: focused ? 1 : 0)
             if focused { trace(ctx, box, tint: stroke) }
-            ctx.controlTitle(action.title, in: box, x: x + 12, size: 13, color: focused ? gold : light)
-            ctx.registerHit(HitRegion(id: id, rectPt: box, role: .button, label: action.title,
+            ctx.registerHit(HitRegion(id: id, rectPt: box, role: .button, label: target.label,
                                       isFocused: focused, suppressDefaultFocusRing: true))
-            x += width + 16
         }
+        panels.renderer.draw(layout.scene, into: ctx, placement: placement, textures: nil) { label in
+            let rect = label.frame
+            if label.alignment == .center {
+                let role: FontRole = label.typography == .terminal ? .mono : ControlFont.archive.role
+                let width = ctx.atlas.measureWidth(text: label.value, role: role, sizePt: label.size)
+                ctx.drawText(label.value, xPt: Float((rect.midX - width / 2).rounded()), yPt: Float(rect.minY),
+                             role: role, sizePt: label.size, color: label.color, clipPt: area)
+            } else {
+                ctx.controlTitle(label.value, in: rect, x: rect.minX, size: label.size, color: label.color)
+            }
+        }
+        if pending { drawOrbit(ctx, layout, placement, tint: mint, start: activityStart) }
     }
 
     private func filterStrip(_ ctx: RenderContext, width: CGFloat, hover: String?) -> CGRect? {
@@ -712,35 +720,22 @@ extension SearchPage {
     }
 
     private func keyboardPanel(_ ctx: RenderContext, _ size: CGSize) {
-        let box = modal(ctx, size, height: 514, width: 816)
-        let header = CGRect(origin: box.origin, size: CGSize(width: box.width, height: 40))
-        ctx.addRect(header, fill: mint)
-        ctx.controlTitle("КЛАВИАТУРА", in: header, x: box.minX + 18, size: 18, color: base)
-        ctx.controlTitle("ESC   ЗАКРЫТЬ", in: header, x: box.minX + 701, size: 12, color: base)
-        ctx.registerHit(HitRegion(id: "done", rectPt: CGRect(x: box.maxX - 130, y: box.minY, width: 130, height: 40),
-                                  zOrder: 12, role: .button, label: "Закрыть", isFocused: true, suppressDefaultFocusRing: true))
-        ctx.addRect(CGRect(x: box.midX, y: box.minY + 54, width: 1, height: 412), fill: rule)
-        for (column, rows) in [KeyboardGuide.left, KeyboardGuide.right].enumerated() {
-            let x = CGFloat(21 + column * 412)
-            var y: CGFloat = 54
-            for (i, row) in rows.enumerated() {
-                let heading = row.0.isEmpty
-                if heading { y += 6 }
-                let line = CGRect(x: box.minX + x, y: box.minY + y, width: 360, height: 20)
-                if !heading {
-                    ctx.controlTitle(row.0.uppercased(), in: line, x: line.minX, size: 12, color: gold)
-                }
-                ctx.controlTitle(row.1.uppercased(), in: line, x: line.minX + (heading ? 0 : 107),
-                                 size: heading ? 14 : 13, color: heading ? mint : light)
-                ctx.registerHit(HitRegion(id: "guide-\(column)-\(i)", rectPt: line,
-                                          zOrder: 12, role: .staticText, label: row.0 + " " + row.1))
-                y += 25
-            }
+        let guide = panels.keyboard
+        let box = modal(ctx, size, height: KeyboardPanel.size.height, width: KeyboardPanel.size.width)
+        let placement = SiloScenePlacement(origin: box.origin, clip: box)
+        for target in guide.layout.targets {
+            ctx.registerHit(HitRegion(id: target.id, rectPt: placement.rect(target.frame),
+                                      zOrder: 12, role: .button, label: target.label, isFocused: true,
+                                      suppressDefaultFocusRing: true))
         }
-        ctx.addRect(CGRect(x: box.minX, y: box.maxY - 34, width: box.width, height: 1), fill: rule)
-        let footer = CGRect(x: box.minX, y: box.maxY - 34, width: box.width, height: 34)
-        ctx.controlTitle("БУКВЫ И / РАБОТАЮТ ВНЕ ПОЛЕЙ ВВОДА.   ⌘/   СПРАВКА", in: footer,
-                         x: box.minX + 196, size: 12, color: dim)
+        for line in guide.lines {
+            ctx.registerHit(HitRegion(id: line.id, rectPt: placement.rect(line.frame), zOrder: 12,
+                                      role: .staticText, label: line.key + " " + line.title))
+        }
+        panels.renderer.draw(guide.layout.scene, into: ctx, placement: placement, textures: nil) { label in
+            ctx.controlTitle(label.value, in: label.frame, x: label.frame.minX, size: label.size,
+                             color: label.ink == .background ? base : label.color)
+        }
     }
 
     /// Match the text pass in physical pixels before bloom and lens distortion.

@@ -786,3 +786,69 @@ func scaleLinesFollowTextSettingsAndLeaveEmptySegmentsSmooth() throws {
         }
     }
 }
+
+@MainActor
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func searchPanelsKeepStatusActionsAndModalTargetsAtBothScales() throws {
+    let model = ArchiveModel()
+    let size = CGSize(width: 901, height: 565)
+    let canvas = try ZeroKitCanvasView(frame: CGRect(origin: .zero, size: size))
+    let page = SearchPage(model: model)
+    canvas.controller = page
+    var frame = SearchFrame(model, reduceMotion: true)
+    frame.notice = .failure("TEST", archive: false, exactFallback: true)
+    frame.syncing = true
+    frame.syncStatus = .init(title: "PROGRESS", fraction: 0.549)
+    page.update(frame, canvas: canvas)
+    page.setFocus("notice-retry")
+    for scale: Float in [1, 2] {
+        let scene = try canvas.captureHeadlessSnapshot(scaleOverride: scale).scene
+        let status = try #require(scene.hitRegions.first { $0.id == "sync-status" })
+        #expect(status.rectPt == CGRect(x: 152, y: 523, width: 626, height: 20))
+        #expect(status.label == "PROGRESS" && status.role == .staticText)
+        let help = try #require(scene.hitRegions.first { $0.id == "help" })
+        #expect(help.rectPt == CGRect(x: 790, y: 518, width: 96, height: 30))
+        let controls = scene.hitRegions.filter { $0.id.hasPrefix("notice-") }
+        #expect(controls.map(\.id) == ["notice-exact", "notice-retry", "notice-open"])
+        #expect(controls.filter(\.isFocused).map(\.id) == ["notice-retry"])
+        for button in controls {
+            #expect(scene.hitTest(pointPt: button.screenCenterPt)?.id == button.id)
+        }
+        page.toggleDisplay(help: true)
+        let modal = try canvas.captureHeadlessSnapshot(scaleOverride: scale).scene
+        let done = try #require(modal.hitRegions.first { $0.id == "done" })
+        #expect(done.rectPt == CGRect(x: 729, y: 26, width: 130, height: 40))
+        #expect(done.isFocused && done.label == "Закрыть")
+        #expect(modal.hitTest(pointPt: done.screenCenterPt)?.id == done.id)
+        #expect(modal.hitRegions.filter { $0.id.hasPrefix("guide-") }.count == KeyboardGuide.left.count + KeyboardGuide.right.count)
+        page.toggleDisplay()
+        #expect(page.focus == "notice-retry")
+    }
+}
+
+@MainActor
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func syncDelayKeepsOneOrbitAndStopsAtFirstDeterminateFrame() async throws {
+    let model = ArchiveModel()
+    let size = CGSize(width: 900, height: 564)
+    let canvas = try ZeroKitCanvasView(frame: CGRect(origin: .zero, size: size))
+    let page = SearchPage(model: model)
+    canvas.controller = page
+    var frame = SearchFrame(model, reduceMotion: true)
+    frame.syncing = true
+    frame.syncStatus = .init(title: "START")
+    page.update(frame, canvas: canvas)
+    #expect(page.syncOrbitStart == nil)
+    try await Task.sleep(for: .seconds(ActivityBeam.period + 0.2))
+    let start = try #require(page.syncOrbitStart)
+    frame.syncStatus = .init(title: "NEXT")
+    page.update(frame, canvas: canvas)
+    #expect(page.syncOrbitStart == start)
+    let scene = try canvas.captureHeadlessSnapshot(scaleOverride: 2).scene
+    #expect(scene.hitRegions.contains { $0.id == "sync-status" && $0.label == "NEXT" })
+    #expect(!page.step(dt: 0.016, viewportPt: size, now: 0))
+    frame.syncStatus = .init(title: "DONE", fraction: 1)
+    page.update(frame, canvas: canvas)
+    #expect(page.syncOrbitStart == nil)
+    #expect(!page.step(dt: 0.016, viewportPt: size, now: 0))
+}
