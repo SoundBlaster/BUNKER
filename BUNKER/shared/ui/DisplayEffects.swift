@@ -5,9 +5,6 @@ struct DisplayEffects: Equatable {
     var lines = 0.7
     var beamBrightness = 0.75
     var beam: Bool { beamBrightness > 0 }
-
-    // Half scale matches the original pass. Above it, widen the saturated core.
-    var beamGain: Double { beamBrightness * 2 }
     var lens = 0.0
 
     static func initialBeamBrightness(legacy: Bool?) -> Double {
@@ -88,7 +85,7 @@ struct BeamHighlight: View {
             if let start, effects.beam {
                 TimelineView(.animation) { frame in
                     Trace(progress: frame.date.timeIntervalSince(start) / duration,
-                          color: color, glow: effects.glow, gain: effects.beamGain)
+                          color: color, glow: effects.glow, gain: effects.beamBrightness)
                 }
             }
         }
@@ -112,7 +109,7 @@ struct BeamHighlight: View {
         @MainActor var body: some View {
             if progress >= 0, progress < 1 {
                 Canvas { context, size in
-                    context.opacity = min(1, gain)
+                    context.opacity = gain
                     let path = Path(CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2))
                     let end = 0.04 + progress * 1.16
                     let tail = path.trimmedPath(from: max(0, end - 0.2), to: min(1, end))
@@ -123,7 +120,7 @@ struct BeamHighlight: View {
                         halo.stroke(tail, with: .color(color.opacity(glow)), lineWidth: 7)
                     }
                     context.stroke(tail, with: .color(color), lineWidth: 2.5)
-                    context.stroke(head, with: .color(.white), lineWidth: 4 * max(1, gain))
+                    context.stroke(head, with: .color(color.mix(with: .white, by: 0.72)), lineWidth: 4)
                 }
             }
         }
@@ -145,13 +142,14 @@ struct StripePass: View {
     var body: some View {
         GeometryReader { geometry in
             let height = geometry.size.height
-            let tip = min(14, max(6, height * 0.16)) * max(1, gain)
+            let tip = min(14, max(6, height * 0.16))
             VStack(spacing: 0) {
                 color.frame(height: height)
-                LinearGradient(colors: [color, .white, .white, color.opacity(0)],
+                let head = color.mix(with: .white, by: 0.72)
+                LinearGradient(colors: [color, head, head, color.opacity(0)],
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: tip)
-                    .opacity(min(1, gain))
+                    .opacity(gain)
                     .shadow(color: color.opacity(glow), radius: glow > 0 ? 3 : 0)
             }
             .offset(y: (progress - 1) * (height + tip))
@@ -168,7 +166,7 @@ private struct AnimatedStripe: View {
     var body: some View {
         GeometryReader { geometry in
             if effects.beam {
-                StripePass(color: color, progress: finished ? 1 : 0, glow: effects.glow, gain: effects.beamGain)
+                StripePass(color: color, progress: finished ? 1 : 0, glow: effects.glow, gain: effects.beamBrightness)
                     .onAppear {
                         withAnimation(.linear(duration: StripePass.duration(height: geometry.size.height))) {
                             finished = true
@@ -251,7 +249,7 @@ struct ActivityBeam: View {
             if effects.beam && !reduceMotion && scene == .active {
                 TimelineView(.animation) { frame in
                     let time = frame.date.timeIntervalSinceReferenceDate
-                    Orbit(phase: time.truncatingRemainder(dividingBy: Self.period) / Self.period, glow: effects.glow, gain: effects.beamGain)
+                    Orbit(phase: time.truncatingRemainder(dividingBy: Self.period) / Self.period, glow: effects.glow, gain: effects.beamBrightness)
                 }
             } else {
                 Orbit(phase: 0.125, glow: effects.glow)
@@ -287,16 +285,16 @@ struct ActivityBeam: View {
                     .init(color: Panel.rule, location: 0),
                     .init(color: Panel.rule, location: 0.58),
                     .init(color: Panel.mint, location: 0.94),
-                    .init(color: .white, location: 1)
+                    .init(color: Panel.mint.mix(with: .white, by: 0.72), location: 1)
                 ])
                 let trail = GraphicsContext.Shading.conicGradient(gradient,
                     center: CGPoint(x: box.midX, y: box.midY), angle: angle)
                 let track = Path(box)
-                let radius = max(1.5, size.width / 16) * max(1, gain)
+                let radius = max(1.5, size.width / 16)
                 let core = Path(ellipseIn: CGRect(x: tip.x - radius, y: tip.y - radius,
                                                   width: radius * 2, height: radius * 2))
                 context.stroke(track, with: .color(Panel.rule), lineWidth: 1)
-                context.opacity = min(1, gain)
+                context.opacity = gain
                 if glow > 0 {
                     var halo = context
                     halo.opacity *= glow
@@ -305,7 +303,7 @@ struct ActivityBeam: View {
                     halo.fill(core, with: .color(Panel.mint))
                 }
                 context.stroke(track, with: trail, lineWidth: max(1, size.width / 24))
-                context.fill(core, with: .color(.white))
+                context.fill(core, with: .color(Panel.mint.mix(with: .white, by: 0.72)))
             }
         }
     }

@@ -270,7 +270,7 @@ func beamHasVisibleMovingCoreAndStops(stripe: Bool) throws {
         for y in 0..<image.height {
             for x in 0..<image.width {
                 if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
-                   color.redComponent > 0.8 {
+                   color.redComponent > 0.4 && color.greenComponent > color.redComponent {
                     core.insert(y * image.width + x)
                 }
             }
@@ -322,7 +322,5 @@ func beamHasVisibleMovingCoreAndStops(stripe: Bool) throws {
     #expect(DisplayEffects.initialBeamBrightness(legacy: false) == 0)
     #expect(DisplayEffects.initialBeamBrightness(legacy: true) == 0.75)
     #expect(DisplayEffects.initialBeamBrightness(legacy: nil) == 0.75)
-    #expect(DisplayEffects(beamBrightness: 0.5).beamGain == 1)
     #expect(!DisplayEffects(beamBrightness: 0).beam)
-    #expect(DisplayEffects(beamBrightness: 1).beamGain == 2)
 }

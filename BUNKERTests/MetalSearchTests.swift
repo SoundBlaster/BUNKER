@@ -643,3 +643,15 @@ func crtMapsMouseBeforeZeroKitHitTesting() throws {
     page.update(SearchFrame(model), canvas: canvas)
     #expect(page.lens.scenePoint(point, size: size) == point)
 }
+
+@MainActor @Test func beamKeepsStrokeTintAcrossBrightnessLevels() {
+    for tint in [SIMD4<Float>(0.4, 0.79, 0.65, 1), SIMD4<Float>(1, 0.84, 0.5, 1)] {
+        let head = SearchPage.beamInk(tint, distance: 0, brightness: 1)
+        let dim = SearchPage.beamInk(tint, distance: 0, brightness: 0.25)
+        #expect(dim == SIMD4(head.x, head.y, head.z, 0.25))
+        #expect((head.x > head.y) == (tint.x > tint.y))
+        #expect(head.y > head.z)
+        let tail = SearchPage.beamInk(tint, distance: 0.75, brightness: 1)
+        #expect(tail.w == 0.25 && tail.z < head.z)
+    }
+}

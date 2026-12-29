@@ -98,9 +98,10 @@ extension SearchPage {
         }
         func action(_ id: String, _ title: String, _ rect: CGRect, primary: Bool = false) {
             let active = focus == id || hoveredID == id
+            let stroke = focus == id ? gold : mint
             ctx.addRect(rect, fill: primary ? mint : active ? wash : base,
-                        border: focus == id ? gold : mint, borderWidthPt: focus == id ? 2 : 1)
-            if focus == id { trace(ctx, rect) }
+                        border: stroke, borderWidthPt: focus == id ? 2 : 1)
+            if focus == id { trace(ctx, rect, tint: stroke) }
             let size: CGFloat = id == "quote" ? 13 : primary ? 16 : 13
             let width = ctx.atlas.measureWidth(text: title, role: ControlFont.archive.role, sizePt: size)
             ctx.controlTitle(title, in: rect, x: rect.midX - width / 2, size: size, color: primary ? base : mint)
@@ -122,7 +123,7 @@ extension SearchPage {
             let tint = focus == id ? gold : mint
             if focus == id || hoveredID == id {
                 ctx.addRect(rect, fill: wash, border: tint, borderWidthPt: 1)
-                if focus == id { trace(ctx, rect) }
+                if focus == id { trace(ctx, rect, tint: tint) }
             }
             _ = ctx.drawSymbol(name, centerXPt: Float(x + 16), centerYPt: Float(rect.midY),
                                pointSize: 15, color: tint)
@@ -149,8 +150,9 @@ extension SearchPage {
             ctx.addRect(CGRect(x: 15, y: y, width: w - 30, height: 3), fill: mint)
         }
         let query = CGRect(x: 15, y: 66, width: w - 176, height: 46)
-        ctx.addRect(query, fill: Ink(0.03, 0.09, 0.11, 1), border: field.isEditing ? mint : blue, borderWidthPt: 1)
-        if field.isEditing { trace(ctx, query) }
+        let stroke = field.isEditing ? mint : blue
+        ctx.addRect(query, fill: Ink(0.03, 0.09, 0.11, 1), border: stroke, borderWidthPt: 1)
+        if field.isEditing { trace(ctx, query, tint: stroke) }
         _ = ctx.drawSymbol("magnifyingglass", centerXPt: 40, centerYPt: 89, pointSize: 18, color: blue)
         if field.text.isEmpty { ctx.controlTitle("⌘ F", in: query, x: query.maxX - 39, size: 12, color: dim) }
         field.drawTextContents(into: ctx, fieldRect: query,
@@ -236,8 +238,9 @@ extension SearchPage {
         func panel(_ box: CGRect, _ title: String, _ count: String, _ active: Bool, reserve: CGFloat = 0) {
             let header = CGRect(x: box.minX, y: 165, width: box.width, height: 32)
             ctx.addRect(header, fill: wash)
-            ctx.addRect(box.union(header), fill: .zero, border: active ? mint : rule, borderWidthPt: 1)
-            if active && tracePanel { trace(ctx, box.union(header)) }
+            let stroke = active ? mint : rule
+            ctx.addRect(box.union(header), fill: .zero, border: stroke, borderWidthPt: 1)
+            if active && tracePanel { trace(ctx, box.union(header), tint: stroke) }
             ctx.controlTitle(title, in: header, x: box.minX + 12, size: 14, color: mint)
             let length = ctx.atlas.measureWidth(text: count, role: ControlFont.archive.role, sizePt: 13)
             let end = box.maxX - length - reserve - 14
@@ -276,8 +279,10 @@ extension SearchPage {
                 ctx.addRect(row, fill: selected ? wash : rule, clipPt: clip)
             }
             if selected || focus == id {
-                ctx.addRect(CGRect(x: row.minX + 1, y: y, width: 3, height: row.height), fill: focus == id ? gold : mint, clipPt: clip)
-                if focus == id { trace(ctx, CGRect(x: row.minX + 1, y: y, width: 3, height: row.height), stripe: clip) }
+                let stripe = CGRect(x: row.minX + 1, y: y, width: 3, height: row.height)
+                let tint = focus == id ? gold : mint
+                ctx.addRect(stripe, fill: tint, clipPt: clip)
+                if focus == id { trace(ctx, stripe, tint: tint, stripe: clip) }
             }
             ctx.addRect(CGRect(x: row.minX, y: row.maxY - 1, width: row.width, height: 1), fill: rule, clipPt: clip)
             label(String(format: "%02d", i + 1), 27, y + 13, 13, mint, clip: clip)
@@ -398,7 +403,7 @@ extension SearchPage {
                 if frame.waiting {
                     let orbit = CGRect(x: x, y: 222, width: 16, height: 16)
                     ctx.addRect(orbit, fill: .zero, border: mint, borderWidthPt: 1)
-                    trace(ctx, orbit, looping: true)
+                    trace(ctx, orbit, tint: mint, looping: true)
                 }
                 ctx.drawWrappedText(status, xPt: Float(x + inset), yPt: 222, maxWidthPt: Float(width - inset), role: .mono,
                                 sizePt: 15, maxLines: 5, color: frame.error == nil ? dim : gold)
@@ -416,8 +421,9 @@ extension SearchPage {
             label(inspector.hit.project ?? "БЕЗ ПРОЕКТА", box.minX + 12, 231, 13, blue, box.width - 105)
             label(Panel.date(inspector.hit.updated), box.maxX - 75, 231, 13, light)
             let input = CGRect(x: box.minX + 10, y: 252, width: box.width - 20, height: 36)
-            ctx.addRect(input, fill: base, border: local.isEditing ? mint : rule, borderWidthPt: 1)
-            if local.isEditing { trace(ctx, input) }
+            let stroke = local.isEditing ? mint : rule
+            ctx.addRect(input, fill: base, border: stroke, borderWidthPt: 1)
+            if local.isEditing { trace(ctx, input, tint: stroke) }
             _ = ctx.drawSymbol("magnifyingglass", centerXPt: Float(input.minX + 16), centerYPt: Float(input.midY),
                                pointSize: 13, color: mint)
             if local.text.isEmpty { ctx.controlTitle("⇧⌘F", in: input, x: input.maxX - 30, size: 11, color: dim) }
@@ -454,8 +460,10 @@ extension SearchPage {
                 let selected = inspector.showingNext ? following : inspector.cursor == i
                 if selected || focus == id {
                     ctx.addRect(row, fill: wash, clipPt: zone)
-                    ctx.addRect(CGRect(x: row.minX, y: y, width: 3, height: row.height), fill: focus == id ? gold : mint, clipPt: zone)
-                    if focus == id { trace(ctx, CGRect(x: row.minX, y: y, width: 3, height: row.height), stripe: zone) }
+                    let stripe = CGRect(x: row.minX, y: y, width: 3, height: row.height)
+                    let tint = focus == id ? gold : mint
+                    ctx.addRect(stripe, fill: tint, clipPt: zone)
+                    if focus == id { trace(ctx, stripe, tint: tint, stripe: zone) }
                 }
                 label(String(format: "%03d", loc.message + 1) + "  " + Panel.role(msg.role).uppercased(),
                       row.minX + 13, y + 10, 12, msg.role == "user" ? mint : blue, row.width - 128, clip: zone)
@@ -513,7 +521,7 @@ extension SearchPage {
         if case .pending = notice {
             let orbit = CGRect(x: area.midX - 8, y: top - 29, width: 16, height: 16)
             ctx.addRect(orbit, fill: .zero, border: mint, borderWidthPt: 1)
-            trace(ctx, orbit, looping: true)
+            trace(ctx, orbit, tint: mint, looping: true)
         }
         for (i, line) in lines.enumerated() {
             centered(line.text, at: top + 35 + CGFloat(i * 21), size: 14, role: .mono, color: dim)
@@ -524,9 +532,10 @@ extension SearchPage {
             let id = action.rawValue
             let box = CGRect(x: x, y: top + textHeight + 28, width: width, height: 26)
             let focused = focus == id
+            let stroke = focused ? gold : .zero
             ctx.addRect(box, radiusPt: 5, fill: focused || hover == id ? wash : Ink(0.09, 0.12, 0.13, 1),
-                        border: focused ? gold : .zero, borderWidthPt: focused ? 1 : 0)
-            if focused { trace(ctx, box) }
+                        border: stroke, borderWidthPt: focused ? 1 : 0)
+            if focused { trace(ctx, box, tint: stroke) }
             ctx.controlTitle(action.title, in: box, x: x + 12, size: 13, color: focused ? gold : light)
             ctx.registerHit(HitRegion(id: id, rectPt: box, role: .button, label: action.title,
                                       isFocused: focused, suppressDefaultFocusRing: true))
@@ -545,8 +554,9 @@ extension SearchPage {
             let active = enabled && available
             let solid = selected && !dropdown
             let color = !active ? rule : solid ? base : selected ? gold : dropdown ? light : mint
+            let stroke = focused ? gold : selected ? mint : rule
             ctx.addRect(rect, fill: solid ? mint : hover == id || focused ? wash : base,
-                        border: focused ? gold : selected ? mint : rule, borderWidthPt: focused ? 2 : 1)
+                        border: stroke, borderWidthPt: focused ? 2 : 1)
             if focused {
                 let color = solid ? base : gold
                 for x in [rect.minX + 3, rect.maxX - 5] {
@@ -557,7 +567,7 @@ extension SearchPage {
                         ctx.addRect(CGRect(x: left, y: top, width: 6, height: 2), fill: color)
                     }
                 }
-                trace(ctx, rect)
+                trace(ctx, rect, tint: stroke)
             }
             let size: CGFloat = 13
             let textWidth = ctx.atlas.measureWidth(text: title, role: ControlFont.archive.role, sizePt: size)
@@ -648,7 +658,7 @@ extension SearchPage {
             if cursor || hover == id { ctx.addRect(rect, fill: wash, clipPt: clip) }
             if cursor {
                 ctx.addRect(CGRect(x: rect.minX, y: y, width: 3, height: stride), fill: mint, clipPt: clip)
-                trace(ctx, CGRect(x: rect.minX, y: y, width: 3, height: stride), stripe: clip)
+                trace(ctx, CGRect(x: rect.minX, y: y, width: 3, height: stride), tint: mint, stripe: clip)
             }
             let check = index == picker.selected ? "◆ " : "  "
             ctx.controlTitle(check + picker.options[index].uppercased(), in: rect, x: x + 13, size: 14,
@@ -666,13 +676,22 @@ extension SearchPage {
 }
 
 extension SearchPage {
+    // Tint is derived from the stroke. Only opacity depends on the slider.
+    static func beamInk(_ tint: SIMD4<Float>, distance: Float, brightness: Double) -> SIMD4<Float> {
+        let remaining = 1 - distance
+        let highlight = 0.72 * remaining * remaining * remaining
+        var color = tint + (SIMD4<Float>(repeating: 1) - tint) * highlight
+        color.w = tint.w * remaining * Float(brightness)
+        return color
+    }
+
     /// Draw a continuous moving head and a fading tail along the perimeter in points.
-    private func trace(_ ctx: RenderContext, _ box: CGRect, stripe: CGRect? = nil, looping: Bool = false) {
+    private func trace(_ ctx: RenderContext, _ box: CGRect, tint: Ink, stripe: CGRect? = nil, looping: Bool = false) {
         guard frame.effects.beam, let start = looping ? activityStart : beamStart else { return }
         let elapsed = CACurrentMediaTime() - start
         let duration = looping ? ActivityBeam.period : stripe == nil ? 0.4 : 0.19
         guard looping || elapsed < duration else { return }
-        let thickness = 2 * max(1, frame.effects.beamGain)
+        let thickness: CGFloat = 3
         let w = box.width, h = box.height
         let length = stripe == nil ? 2 * (w + h) : h
         let tail = min(120, length * 0.32)
@@ -681,7 +700,7 @@ extension SearchPage {
         func segment(_ a: CGFloat, _ b: CGFloat, _ color: Ink) {
             let x = box.minX, y = box.minY
             if stripe != nil {
-                ctx.addRect(CGRect(x: x, y: y + a, width: w + thickness - 2, height: b - a), fill: color, clipPt: stripe)
+                ctx.addRect(CGRect(x: x, y: y + a, width: w, height: b - a), fill: color, clipPt: stripe)
                 return
             }
             if a < w { ctx.addRect(CGRect(x: x + a, y: y, width: min(b, w) - a, height: thickness), fill: color) }
@@ -700,8 +719,7 @@ extension SearchPage {
         for i in 0..<12 {
             let end = head - tail * CGFloat(i) / 12
             let a = end - tail / 12
-            let gain = Float(frame.effects.beamGain)
-            let color = Ink(0.9, 1, 1, min(1, gain * (1 - Float(i) / 12)))
+            let color = Self.beamInk(tint, distance: Float(i) / 12, brightness: frame.effects.beamBrightness)
             if looping && a < 0 { segment(length + a, length + min(end, 0), color) }
             if end > 0 && a < length { segment(max(a, 0), min(end, length), color) }
         }
@@ -764,8 +782,9 @@ extension SearchPage {
             let active = focus == id
             let enabled = frame.allows(id)
             let ink = !enabled ? dim : active ? gold : light
-            ctx.addRect(rect, fill: active ? wash : base, border: active ? gold : rule, borderWidthPt: 1)
-            if active { trace(ctx, rect) }
+            let stroke = active ? gold : rule
+            ctx.addRect(rect, fill: active ? wash : base, border: stroke, borderWidthPt: 1)
+            if active { trace(ctx, rect, tint: stroke) }
             func rowText(_ title: String, _ offset: CGFloat, _ tint: Ink) {
                 ctx.controlTitle(title, in: rect, x: box.minX + offset, size: 14, color: tint)
             }
