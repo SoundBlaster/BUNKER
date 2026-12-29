@@ -90,16 +90,9 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(changes["display.glow"] == 0.95)
     page.handleAction(id: "lens", pointPt: CGPoint(x: 1000, y: 0), modifiers: [], clickCount: 1)
     #expect(changes["display.lens"] == 0.05)
-    #if DEBUG
-    key(kVK_Tab)
-    #expect(page.focus == "debugCurve")
-    key(kVK_RightArrow)
-    #expect(changes["debug.crtCurve"] == 0.05)
     let midpoint = CGPoint(x: canvas.bounds.midX + 22, y: 0)
-    page.handleAction(id: "debugCurve", pointPt: midpoint, modifiers: [], clickCount: 1)
-    #expect(changes["debug.crtCurve"] == 0.5)
-    #expect(changes["display.lens"] == 0.05)
-    #endif
+    page.handleAction(id: "lens", pointPt: midpoint, modifiers: [], clickCount: 1)
+    #expect(changes["display.lens"] == 0.5)
     page.setFocus("glow")
     var writes = [String]()
     page.saveEffect = { key, _ in writes.append(key) }
@@ -107,7 +100,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(page.focus == "lines")
     page.update(SearchFrame(model, reduceMotion: true, highContrast: true), canvas: canvas)
     #expect(page.focus == "glow")
-    for id in ["beam", "lines", "lens", "debugCurve"] {
+    for id in ["beam", "lines", "lens"] {
         page.handleAction(id: id, pointPt: .zero, modifiers: [], clickCount: 1)
         #expect(page.focus == "glow")
     }
@@ -351,10 +344,6 @@ func metalSearchOpensDemoMatch() async throws {
     try capture("recent")
     page.update(SearchFrame(model, effects: .init(lens: 1)), canvas: canvas)
     try capture("lens")
-    #if DEBUG
-    page.update(SearchFrame(model, effects: .init(debugCurve: 1)), canvas: canvas)
-    try capture("debug-curve")
-    #endif
     page.update(SearchFrame(model), canvas: canvas)
     let initial = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
     canvas.installSceneForTesting(initial.scene)
@@ -520,35 +509,26 @@ func crtCurvesRailEndsAndRestoresFlatImage() throws {
     let page = SearchPage(model: model)
     canvas.controller = page
     for scale: Float in [1, 2] {
-        func rail(_ strength: Double, extra: Double = 0) throws -> (edge: Int, center: Int) {
-            var effects = DisplayEffects(glow: 0, lines: 0, beam: false, lens: strength)
-            #if DEBUG
-            effects.debugCurve = extra
-            #endif
-            page.update(SearchFrame(model, effects: effects), canvas: canvas)
+        func rail(_ strength: Double) throws -> (edge: Int, center: Int) {
+            page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beam: false, lens: strength)), canvas: canvas)
             let snapshot = try canvas.captureHeadlessSnapshot(scaleOverride: scale, timeOverride: 0)
             let bitmap = NSBitmapImageRep(cgImage: snapshot.image)
             let factor = Int(scale)
             func top(_ x: Int) throws -> Int {
-                try #require((44 * factor ..< 75 * factor).first { y in
+                try #require((44 * factor ..< 56 * factor).first { y in
                     (bitmap.colorAt(x: x * factor, y: y)?.greenComponent ?? 0) > 0.45
                 })
             }
-            return try (top(55), top(445))
+            return try (top(30), top(445))
         }
         let flat = try rail(0)
+        let half = try rail(0.5)
         let curved = try rail(1)
+        #expect(half.edge > flat.edge && half.edge < curved.edge)
+        let sample = page.lens.scenePoint(CGPoint(x: 30, y: CGFloat(curved.edge) / CGFloat(scale)), size: canvas.bounds.size)
+        #expect(abs(sample.y * CGFloat(scale) - CGFloat(flat.edge)) <= 1)
         #expect(curved.edge >= flat.edge + 2 * Int(scale))
         #expect(curved.center == flat.center)
-        #if DEBUG
-        let half = try rail(0, extra: 0.5)
-        let full = try rail(0, extra: 1)
-        #expect(half.edge > curved.edge)
-        #expect(full.edge >= flat.edge + 10 * Int(scale))
-        #expect(full.edge > half.edge)
-        #expect(full.center == flat.center)
-        #expect(DisplayEffects(debugCurve: 1).resolved(reduceMotion: false, highContrast: true).debugCurve == 0)
-        #endif
         let reset = try rail(0)
         #expect(reset.edge == flat.edge)
     }
@@ -597,4 +577,41 @@ func displayButtonsCenterCapitalLetters() throws {
             #expect(abs(difference) <= 1, "\(id) at \(factor)×")
         }
     }
+}
+
+@Test @MainActor
+func crtMapsMouseBeforeZeroKitHitTesting() throws {
+    let size = CGSize(width: 1140, height: 764)
+    let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless,
+                          backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    let canvas = try ZeroKitCanvasView(frame: CGRect(origin: .zero, size: size))
+    window.contentView?.addSubview(canvas)
+    let model = ArchiveModel()
+    let page = SearchPage(model: model)
+    canvas.controller = page
+    page.update(SearchFrame(model, effects: .init(lens: 1)), canvas: canvas)
+    let scene = try canvas.captureHeadlessSnapshot(scaleOverride: 2, timeOverride: 0).scene
+    let button = try #require(scene.hitRegions.first { $0.id == "reload" })
+    let point = CGPoint(x: button.rectPt.minX - 4, y: button.rectPt.midY)
+    #expect(scene.hitTest(pointPt: point)?.id != "reload")
+    let x = 2 * point.x / size.width - 1
+    let y = 2 * point.y / size.height - 1
+    let debug20 = CGFloat(0.04 * 0.2)
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseDragged, .leftMouseUp, .mouseMoved] {
+        let event = try #require(NSEvent.mouseEvent(with: type, location: canvas.convert(point, to: nil),
+            modifierFlags: .shift, timestamp: 1, windowNumber: window.windowNumber, context: nil,
+            eventNumber: 1, clickCount: 2, pressure: 0))
+        let mapped = page.lens.mappedEvent(event, canvas: canvas)
+        let result = canvas.convert(mapped.locationInWindow, from: nil)
+        #expect(abs(result.x - point.x - debug20 * size.width * x * y * y) < 0.01)
+        #expect(abs(result.y - point.y - debug20 * size.height * y * x * x) < 0.01)
+        #expect(scene.hitTest(pointPt: result)?.id == "reload")
+        #expect(mapped.modifierFlags.contains(.shift))
+        #expect(mapped.type == type)
+        if type == .leftMouseDown { #expect(mapped.clickCount == 2) }
+    }
+    page.update(SearchFrame(model), canvas: canvas)
+    #expect(page.lens.scenePoint(point, size: size) == point)
 }
