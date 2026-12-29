@@ -107,9 +107,9 @@ struct InspectorBorder: View {
             let glow = effects.glow
             Canvas { context, _ in
                 context.translateBy(x: -bounds.minX, y: -bounds.minY)
-                context.opacity = energy
+                context.opacity = energy * effects.beamBrightness
                 let color = GraphicsContext.Shading.linearGradient(
-                    Gradient(colors: [.clear, Panel.mint, .white]), startPoint: tail, endPoint: head)
+                    Gradient(colors: [.clear, Panel.mint, Panel.mint.mix(with: .white, by: 0.72)]), startPoint: tail, endPoint: head)
                 context.stroke(segment, with: color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 guard glow > 0 else { return }
                 context.opacity *= glow
@@ -118,7 +118,7 @@ struct InspectorBorder: View {
                 halo.stroke(segment, with: color, lineWidth: 8)
                 let spot = CGRect(x: head.x - 13, y: head.y - 13, width: 26, height: 26)
                 context.fill(Path(ellipseIn: spot), with: .radialGradient(
-                    Gradient(stops: [.init(color: .white, location: 0.15),
+                    Gradient(stops: [.init(color: Panel.mint.mix(with: .white, by: 0.72), location: 0.15),
                                      .init(color: Panel.mint.opacity(0.85), location: 0.32),
                                      .init(color: .clear, location: 1)]),
                     center: head, startRadius: 0, endRadius: 13))

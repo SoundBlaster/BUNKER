@@ -101,6 +101,13 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     let midpoint = CGPoint(x: canvas.bounds.midX + 22, y: 0)
     page.handleAction(id: "lens", pointPt: midpoint, modifiers: [], clickCount: 1)
     #expect(changes["display.lens"] == 0.5)
+    page.handleAction(id: "beam", pointPt: midpoint, modifiers: [], clickCount: 1)
+    #expect(changes["display.beamBrightness"] == 0.5)
+    key(kVK_LeftArrow)
+    #expect(changes["display.beamBrightness"] == 0.70)
+    page.handleAction(id: "beam", pointPt: CGPoint(x: midpoint.x - 100, y: 0), modifiers: [], clickCount: 1)
+    #expect(changes["display.beamBrightness"] == 0)
+    #expect(page.beamStart == nil)
     page.setFocus("glow")
     var writes = [String]()
     page.saveEffect = { key, _ in writes.append(key) }
@@ -126,7 +133,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(page.focus == "done")
     key(kVK_Escape)
     #expect(page.focus == "query")
-    page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beam: false)), canvas: canvas)
+    page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beamBrightness: 0)), canvas: canvas)
     page.setFocus("submit")
     #expect(page.beamStart == nil && page.finish.lines == 0 && page.finish.glow == 0)
     page.setFocus("query")
@@ -531,7 +538,7 @@ func crtCurvesRailEndsAndRestoresFlatImage() throws {
     canvas.controller = page
     for scale: Float in [1, 2] {
         func rail(_ strength: Double) throws -> (edge: Int, center: Int) {
-            page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beam: false, lens: strength)), canvas: canvas)
+            page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beamBrightness: 0, lens: strength)), canvas: canvas)
             let snapshot = try canvas.captureHeadlessSnapshot(scaleOverride: scale, timeOverride: 0)
             let bitmap = NSBitmapImageRep(cgImage: snapshot.image)
             let factor = Int(scale)
@@ -574,7 +581,7 @@ func displayButtonsCenterCapitalLetters() throws {
     let canvas = try ZeroKitCanvasView(frame: CGRect(x: 0, y: 0, width: 890, height: 550))
     let page = SearchPage(model: model)
     canvas.controller = page
-    page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beam: false)), canvas: canvas)
+    page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beamBrightness: 0)), canvas: canvas)
     page.toggleDisplay()
     for scale: Float in [1, 2] {
         let snapshot = try canvas.captureHeadlessSnapshot(scaleOverride: scale, timeOverride: 0)
@@ -635,4 +642,16 @@ func crtMapsMouseBeforeZeroKitHitTesting() throws {
     }
     page.update(SearchFrame(model), canvas: canvas)
     #expect(page.lens.scenePoint(point, size: size) == point)
+}
+
+@MainActor @Test func beamKeepsStrokeTintAcrossBrightnessLevels() {
+    for tint in [SIMD4<Float>(0.4, 0.79, 0.65, 1), SIMD4<Float>(1, 0.84, 0.5, 1)] {
+        let head = SearchPage.beamInk(tint, distance: 0, brightness: 1)
+        let dim = SearchPage.beamInk(tint, distance: 0, brightness: 0.25)
+        #expect(dim == SIMD4(head.x, head.y, head.z, 0.25))
+        #expect((head.x > head.y) == (tint.x > tint.y))
+        #expect(head.y > head.z)
+        let tail = SearchPage.beamInk(tint, distance: 0.75, brightness: 1)
+        #expect(tail.w == 0.25 && tail.z < head.z)
+    }
 }

@@ -14,7 +14,7 @@ struct DisplaySettings: View {
                     preferences.lines = defaults.lines
                     preferences.glow = defaults.glow
                     preferences.lens = defaults.lens
-                    preferences.beam = defaults.beam
+                    preferences.beamBrightness = defaults.beamBrightness
                     preview += 1
                 }.buttonStyle(.plain).foregroundStyle(Panel.mint)
             }
@@ -38,9 +38,9 @@ struct DisplaySettings: View {
                 level("CRT-линза", preferences.$lens)
                     .disabled(preferences.contrast == .increased)
             }
-            Toggle("Анимация луча", isOn: preferences.$beam)
-                .toggleStyle(.switch).disabled(preferences.reduceMotion)
-                .onChange(of: preferences.beam) { preview += 1 }
+            level("Яркость луча", preferences.$beamBrightness)
+                .disabled(preferences.reduceMotion)
+                .onChange(of: preferences.beamBrightness) { preview += 1 }
             if preferences.reduceMotion { Text("В macOS включено уменьшение движения. Луч отключён.") }
             if preferences.contrast == .increased { Text("При повышенном контрасте полосы отключены.") }
         }

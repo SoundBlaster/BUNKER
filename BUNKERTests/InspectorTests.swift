@@ -243,11 +243,11 @@ func inspectorLightFollowsTheBeamAroundEveryCorner(size: CGSize) throws {
 }
 
 @Test func displayPreferencesRespectAccessibilityWithoutLosingSettings() {
-    let effects = DisplayEffects(glow: 0.45, lines: 0.8, beam: true)
+    let effects = DisplayEffects(glow: 0.45, lines: 0.8, beamBrightness: 0.75)
     #expect(effects.resolved(reduceMotion: true, highContrast: true)
-        == DisplayEffects(glow: 0.45, lines: 0, beam: false))
+        == DisplayEffects(glow: 0.45, lines: 0, beamBrightness: 0))
     #expect(effects.resolved(reduceMotion: false, highContrast: false) == effects)
-    let off = DisplayEffects(glow: 0, lines: 0, beam: false)
+    let off = DisplayEffects(glow: 0, lines: 0, beamBrightness: 0)
     #expect(off.resolved(reduceMotion: false, highContrast: false) == off)
 }
 
@@ -270,7 +270,7 @@ func beamHasVisibleMovingCoreAndStops(stripe: Bool) throws {
         for y in 0..<image.height {
             for x in 0..<image.width {
                 if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
-                   color.redComponent > 0.8 {
+                   color.redComponent > 0.4 && color.greenComponent > color.redComponent {
                     core.insert(y * image.width + x)
                 }
             }
@@ -316,4 +316,11 @@ func beamHasVisibleMovingCoreAndStops(stripe: Bool) throws {
     await ActivityBeam.afterOneOrbit { appearances += 1 }
     #expect(start.duration(to: .now) >= .seconds(ActivityBeam.period))
     #expect(appearances == 1)
+}
+
+@Test func beamBrightnessPreservesTheLegacySwitch() {
+    #expect(DisplayEffects.initialBeamBrightness(legacy: false) == 0)
+    #expect(DisplayEffects.initialBeamBrightness(legacy: true) == 0.75)
+    #expect(DisplayEffects.initialBeamBrightness(legacy: nil) == 0.75)
+    #expect(!DisplayEffects(beamBrightness: 0).beam)
 }
