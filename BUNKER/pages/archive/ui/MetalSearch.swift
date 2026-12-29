@@ -6,8 +6,19 @@ import SwiftUI
 import ZeroKitCore
 import ZeroKitMac
 
+@MainActor
+final class DisplayCommand {
+    weak var page: SearchPage?
+    func open() { page?.openDisplay() }
+}
+
+extension FocusedValues {
+    @Entry var displayCommand: DisplayCommand?
+}
+
 /// The snapshot is read in SwiftUI so asynchronous model updates wake an idle canvas.
 struct MetalSearch: View {
+    @State private var displayCommand = DisplayCommand()
     let model: ArchiveModel
     let choose: () -> Void
     let reload: () -> Void
@@ -21,11 +32,13 @@ struct MetalSearch: View {
     var body: some View {
         let state = SearchFrame(model, effects: effects, reduceMotion: reduceMotion, highContrast: contrast == .increased)
         SiloInteractiveSurface(makePage: { SearchPage(model: model) }) { page, canvas in
+            displayCommand.page = page
             page.choose = choose
             page.reload = reload
             page.synchronize = synchronize
             page.update(state, canvas: canvas)
         }
+        .focusedSceneValue(\.displayCommand, displayCommand)
     }
 }
 
@@ -398,7 +411,7 @@ final class SearchPage: ZeroKitPageController {
             visit(location)
         case "origin", "earlier", "later":
             moveReader(id)
-        case "display": toggleDisplay()
+        case "display": openDisplay()
         case "help": toggleDisplay(help: true)
         case "open": choose()
         case "reload": reload()
@@ -574,6 +587,10 @@ final class SearchPage: ZeroKitPageController {
     func handleKeyDown(_ event: KeyEvent) -> Bool {
         let code = Int(event.keyCode)
         if field.hasMarkedText() || local.hasMarkedText() || filters.input.hasMarkedText() { return false }
+        if code == kVK_ANSI_Comma, event.modifiers == .command {
+            openDisplay()
+            return true
+        }
         let slash = code == kVK_ANSI_Slash
         if code == kVK_F1 || slash && (event.modifiers.contains(.command) ||
             (event.modifiers == .shift && textInputDelegate == nil)) {
@@ -721,6 +738,14 @@ final class SearchPage: ZeroKitPageController {
 }
 
 extension SearchPage {
+    func openDisplay() {
+        if returnFocus != nil && !showingHelp { return }
+        if filters.kind != nil { closeFilter() }
+        if showingHelp { toggleDisplay() }
+        toggleDisplay()
+        canvas?.requestRender()
+    }
+
     func toggleDisplay(help: Bool = false) {
         if let saved = returnFocus {
             returnFocus = nil
