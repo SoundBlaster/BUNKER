@@ -185,7 +185,9 @@ extension SearchPage {
                 if let fraction = status.fraction {
                     for index in 0..<20 {
                         let rect = CGRect(x: right - 318 + CGFloat(index * 10), y: strip.minY + 4, width: 7, height: 12)
-                        ctx.addRect(rect, fill: index < Int(fraction * 20) ? mint : rule)
+                        let lit = index < Int(fraction * 20)
+                        ctx.addRect(rect, fill: lit ? mint : rule)
+                        if lit { scaleLines(ctx, in: rect) }
                     }
                 }
                 ctx.registerHit(HitRegion(id: "sync-status", rectPt: CGRect(x: 152, y: strip.minY,
@@ -741,6 +743,20 @@ extension SearchPage {
                          x: box.minX + 196, size: 12, color: dim)
     }
 
+    /// Match the text pass in physical pixels before bloom and lens distortion.
+    private func scaleLines(_ ctx: RenderContext, in rect: CGRect) {
+        guard finish.phosphor.lines > 0 else { return }
+        let scale = CGFloat(ctx.scale)
+        let pitch = max(3, (GlyphLines.pitch * scale).rounded())
+        let depth = GlyphLines(strength: finish.phosphor.lines).depth(at: 17)
+        let ink = Ink(0, 0, 0, Float(depth))
+        var y = ceil(rect.minY * scale / pitch) * pitch
+        while y + 1 <= rect.maxY * scale {
+            ctx.addRect(CGRect(x: rect.minX, y: y / scale, width: rect.width, height: 1 / scale), fill: ink)
+            y += pitch
+        }
+    }
+
     private func displayPanel(_ ctx: RenderContext, _ viewport: CGSize) {
         let size = DisplayPanel.size
         let box = modal(ctx, viewport, height: size.height, width: size.width)
@@ -762,6 +778,13 @@ extension SearchPage {
             // Static rows use the window scanline phase. A per-label clip would reset it.
             ctx.alignedTitle(label.value, in: label.frame, size: label.size, alignment: label.alignment,
                              color: label.color)
+        }
+        if finish.phosphor.lines > 0 {
+            for element in layout.scene.elements where element.ink == .phosphor {
+                if case let .fill(segment) = element.primitive {
+                    scaleLines(ctx, in: placement.rect(segment))
+                }
+            }
         }
     }
 }
