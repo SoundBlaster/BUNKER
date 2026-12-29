@@ -107,10 +107,10 @@ struct InspectorBorder: View {
             let glow = effects.glow
             Canvas { context, _ in
                 context.translateBy(x: -bounds.minX, y: -bounds.minY)
-                context.opacity = energy
+                context.opacity = energy * min(1, effects.beamGain)
                 let color = GraphicsContext.Shading.linearGradient(
                     Gradient(colors: [.clear, Panel.mint, .white]), startPoint: tail, endPoint: head)
-                context.stroke(segment, with: color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                context.stroke(segment, with: color, style: StrokeStyle(lineWidth: 3 * max(1, effects.beamGain), lineCap: .round))
                 guard glow > 0 else { return }
                 context.opacity *= glow
                 var halo = context

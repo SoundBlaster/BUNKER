@@ -3,11 +3,20 @@ import SwiftUI
 struct DisplayEffects: Equatable {
     var glow = 1.0
     var lines = 0.7
-    var beam = true
+    var beamBrightness = 0.75
+    var beam: Bool { beamBrightness > 0 }
+
+    // Half scale matches the original pass. Above it, widen the saturated core.
+    var beamGain: Double { beamBrightness * 2 }
     var lens = 0.0
+
+    static func initialBeamBrightness(legacy: Bool?) -> Double {
+        legacy == false ? 0 : Self().beamBrightness
+    }
 
     func level(_ id: String) -> Double {
         switch id {
+        case "beam": beamBrightness
         case "lens": lens
         case "lines": lines
         default: glow
@@ -16,7 +25,7 @@ struct DisplayEffects: Equatable {
 
     func resolved(reduceMotion: Bool, highContrast: Bool) -> Self {
         Self(glow: min(1, max(0, glow)), lines: highContrast ? 0 : min(1, max(0, lines)),
-             beam: beam && !reduceMotion, lens: highContrast ? 0 : min(1, max(0, lens)))
+             beamBrightness: reduceMotion ? 0 : min(1, max(0, beamBrightness)), lens: highContrast ? 0 : min(1, max(0, lens)))
     }
 }
 
@@ -28,12 +37,14 @@ struct DisplayPreferences: DynamicProperty {
     @AppStorage("display.glow") var glow = DisplayEffects().glow
     @AppStorage("display.lines") var lines = DisplayEffects().lines
     @AppStorage("display.lens") var lens = DisplayEffects().lens
-    @AppStorage("display.beam") var beam = DisplayEffects().beam
+    // Read the legacy switch only as a fallback until the first brightness change.
+    @AppStorage("display.beamBrightness") var beamBrightness =
+        DisplayEffects.initialBeamBrightness(legacy: UserDefaults.standard.object(forKey: "display.beam") as? Bool)
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.colorSchemeContrast) var contrast
 
     var current: DisplayEffects {
-        DisplayEffects(glow: glow, lines: lines, beam: beam, lens: lens)
+        DisplayEffects(glow: glow, lines: lines, beamBrightness: beamBrightness, lens: lens)
             .resolved(reduceMotion: reduceMotion, highContrast: contrast == .increased)
     }
 }
@@ -77,7 +88,7 @@ struct BeamHighlight: View {
             if let start, effects.beam {
                 TimelineView(.animation) { frame in
                     Trace(progress: frame.date.timeIntervalSince(start) / duration,
-                          color: color, glow: effects.glow)
+                          color: color, glow: effects.glow, gain: effects.beamGain)
                 }
             }
         }
@@ -97,9 +108,11 @@ struct BeamHighlight: View {
         let progress: Double
         let color: Color
         let glow: Double
+        var gain = 1.0
         @MainActor var body: some View {
             if progress >= 0, progress < 1 {
                 Canvas { context, size in
+                    context.opacity = min(1, gain)
                     let path = Path(CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2))
                     let end = 0.04 + progress * 1.16
                     let tail = path.trimmedPath(from: max(0, end - 0.2), to: min(1, end))
@@ -110,7 +123,7 @@ struct BeamHighlight: View {
                         halo.stroke(tail, with: .color(color.opacity(glow)), lineWidth: 7)
                     }
                     context.stroke(tail, with: .color(color), lineWidth: 2.5)
-                    context.stroke(head, with: .color(.white), lineWidth: 4)
+                    context.stroke(head, with: .color(.white), lineWidth: 4 * max(1, gain))
                 }
             }
         }
@@ -123,6 +136,8 @@ struct StripePass: View {
     let progress: Double
     let glow: Double
 
+    var gain = 1.0
+
     static func duration(height: CGFloat) -> TimeInterval {
         min(0.24, max(0.14, height / 380))
     }
@@ -130,12 +145,13 @@ struct StripePass: View {
     var body: some View {
         GeometryReader { geometry in
             let height = geometry.size.height
-            let tip = min(14, max(6, height * 0.16))
+            let tip = min(14, max(6, height * 0.16)) * max(1, gain)
             VStack(spacing: 0) {
                 color.frame(height: height)
                 LinearGradient(colors: [color, .white, .white, color.opacity(0)],
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: tip)
+                    .opacity(min(1, gain))
                     .shadow(color: color.opacity(glow), radius: glow > 0 ? 3 : 0)
             }
             .offset(y: (progress - 1) * (height + tip))
@@ -152,7 +168,7 @@ private struct AnimatedStripe: View {
     var body: some View {
         GeometryReader { geometry in
             if effects.beam {
-                StripePass(color: color, progress: finished ? 1 : 0, glow: effects.glow)
+                StripePass(color: color, progress: finished ? 1 : 0, glow: effects.glow, gain: effects.beamGain)
                     .onAppear {
                         withAnimation(.linear(duration: StripePass.duration(height: geometry.size.height))) {
                             finished = true
@@ -235,7 +251,7 @@ struct ActivityBeam: View {
             if effects.beam && !reduceMotion && scene == .active {
                 TimelineView(.animation) { frame in
                     let time = frame.date.timeIntervalSinceReferenceDate
-                    Orbit(phase: time.truncatingRemainder(dividingBy: Self.period) / Self.period, glow: effects.glow)
+                    Orbit(phase: time.truncatingRemainder(dividingBy: Self.period) / Self.period, glow: effects.glow, gain: effects.beamGain)
                 }
             } else {
                 Orbit(phase: 0.125, glow: effects.glow)
@@ -248,6 +264,7 @@ struct ActivityBeam: View {
     struct Orbit: View {
         let phase: Double
         let glow: Double
+        var gain = 1.0
 
         // Linear distance along the perimeter keeps the speed constant through corners.
         static func point(_ phase: Double, in box: CGRect) -> CGPoint {
@@ -275,12 +292,14 @@ struct ActivityBeam: View {
                 let trail = GraphicsContext.Shading.conicGradient(gradient,
                     center: CGPoint(x: box.midX, y: box.midY), angle: angle)
                 let track = Path(box)
-                let radius = max(1.5, size.width / 16)
+                let radius = max(1.5, size.width / 16) * max(1, gain)
                 let core = Path(ellipseIn: CGRect(x: tip.x - radius, y: tip.y - radius,
                                                   width: radius * 2, height: radius * 2))
+                context.stroke(track, with: .color(Panel.rule), lineWidth: 1)
+                context.opacity = min(1, gain)
                 if glow > 0 {
                     var halo = context
-                    halo.opacity = glow
+                    halo.opacity *= glow
                     halo.addFilter(.blur(radius: pad * 0.48))
                     halo.stroke(track, with: trail, lineWidth: 3)
                     halo.fill(core, with: .color(Panel.mint))

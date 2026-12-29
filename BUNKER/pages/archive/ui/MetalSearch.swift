@@ -344,10 +344,10 @@ final class SearchPage: ZeroKitPageController {
             if id == "dismiss" || id == "done" { toggleDisplay() }
             else if !showingHelp, Self.controls.contains(id), frame.allows(id) {
                 setFocus(id)
-                if id == "lens", let canvas {
+                if ["glow", "lines", "lens", "beam"].contains(id), let canvas {
                     let position = pointPt.x - (canvas.bounds.midX - 78)
                     if (0...200).contains(position) {
-                        saveEffect("display.lens", Double(position / 10).rounded() / 20)
+                        saveLevel(id, step: Int((position / 10).rounded()))
                         return
                     }
                 }
@@ -711,23 +711,31 @@ extension SearchPage {
         }
     }
 
+    private func saveLevel(_ id: String, step: Int) {
+        let level = Double(min(20, max(0, step))) / 20
+        if id == "beam" {
+            beamStart = level > 0 ? CACurrentMediaTime() : nil
+            saveEffect("display.beamBrightness", level)
+            canvas?.requestRender()
+        } else {
+            saveEffect("display." + id, level)
+        }
+    }
+
     func changeDisplay(_ delta: Int) {
         guard frame.allows(focus) else { return }
         let values = frame.effects
         switch focus {
-        case "glow", "lines", "lens":
+        case "glow", "lines", "lens", "beam":
             let current = values.level(focus)
             let step = Int((current * 20).rounded()) + delta
-            saveEffect("display." + focus, Double(min(20, max(0, step))) / 20)
-        case "beam":
-            saveEffect("display.beam", !values.beam)
-            if !values.beam { beamStart = CACurrentMediaTime() }
+            saveLevel(focus, step: step)
         case "defaults":
             let defaults = DisplayEffects()
             saveEffect("display.glow", defaults.glow)
             if frame.allows("lens") { saveEffect("display.lens", defaults.lens) }
             if frame.allows("lines") { saveEffect("display.lines", defaults.lines) }
-            if frame.allows("beam") { saveEffect("display.beam", defaults.beam) }
+            if frame.allows("beam") { saveEffect("display.beamBrightness", defaults.beamBrightness) }
         case "preview":
             if values.beam { beamStart = CACurrentMediaTime(); canvas?.requestRender() }
         case "done": toggleDisplay()

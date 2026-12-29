@@ -672,6 +672,7 @@ extension SearchPage {
         let elapsed = CACurrentMediaTime() - start
         let duration = looping ? ActivityBeam.period : stripe == nil ? 0.4 : 0.19
         guard looping || elapsed < duration else { return }
+        let thickness = 2 * max(1, frame.effects.beamGain)
         let w = box.width, h = box.height
         let length = stripe == nil ? 2 * (w + h) : h
         let tail = min(120, length * 0.32)
@@ -680,26 +681,27 @@ extension SearchPage {
         func segment(_ a: CGFloat, _ b: CGFloat, _ color: Ink) {
             let x = box.minX, y = box.minY
             if stripe != nil {
-                ctx.addRect(CGRect(x: x, y: y + a, width: w, height: b - a), fill: color, clipPt: stripe)
+                ctx.addRect(CGRect(x: x, y: y + a, width: w + thickness - 2, height: b - a), fill: color, clipPt: stripe)
                 return
             }
-            if a < w { ctx.addRect(CGRect(x: x + a, y: y, width: min(b, w) - a, height: 2), fill: color) }
+            if a < w { ctx.addRect(CGRect(x: x + a, y: y, width: min(b, w) - a, height: thickness), fill: color) }
             if b > w && a < w + h {
                 let t = max(0, a - w)
-                ctx.addRect(CGRect(x: x + w - 2, y: y + t, width: 2, height: min(h, b - w) - t), fill: color)
+                ctx.addRect(CGRect(x: x + w - thickness, y: y + t, width: thickness, height: min(h, b - w) - t), fill: color)
             }
             if b > w + h && a < 2 * w + h {
                 let t = min(w, b - w - h)
-                ctx.addRect(CGRect(x: x + w - t, y: y + h - 2, width: t - max(0, a - w - h), height: 2), fill: color)
+                ctx.addRect(CGRect(x: x + w - t, y: y + h - thickness, width: t - max(0, a - w - h), height: thickness), fill: color)
             }
             if b > 2 * w + h {
-                ctx.addRect(CGRect(x: x, y: y + length - b, width: 2, height: b - max(a, 2 * w + h)), fill: color)
+                ctx.addRect(CGRect(x: x, y: y + length - b, width: thickness, height: b - max(a, 2 * w + h)), fill: color)
             }
         }
         for i in 0..<12 {
             let end = head - tail * CGFloat(i) / 12
             let a = end - tail / 12
-            let color = Ink(0.9, 1, 1, 1 - Float(i) / 12)
+            let gain = Float(frame.effects.beamGain)
+            let color = Ink(0.9, 1, 1, min(1, gain * (1 - Float(i) / 12)))
             if looping && a < 0 { segment(length + a, length + min(end, 0), color) }
             if end > 0 && a < length { segment(max(a, 0), min(end, length), color) }
         }
@@ -769,9 +771,9 @@ extension SearchPage {
             }
             let title: String
             switch id {
-            case "glow", "lines", "lens":
+            case "glow", "lines", "lens", "beam":
                 let level = values.level(id)
-                title = id == "lens" ? "CRT-ЛИНЗА" : id == "glow" ? "СВЕЧЕНИЕ" : "ПОЛОСЫ"
+                title = id == "beam" ? "ЯРКОСТЬ ЛУЧА" : id == "lens" ? "CRT-ЛИНЗА" : id == "glow" ? "СВЕЧЕНИЕ" : "ПОЛОСЫ"
                 if enabled {
                     rowText("−", 150, ink)
                     for j in 0..<20 {
@@ -780,18 +782,14 @@ extension SearchPage {
                     }
                     rowText("+", 386, ink)
                     rowText("\(Int((level * 100).rounded()))%", 426, ink)
-                } else { rowText("ПОВЫШЕННЫЙ КОНТРАСТ", 173, dim) }
-            case "beam":
-                title = "ЛУЧ"
-                rowText(enabled ? (values.beam ? "ВКЛ" : "ВЫКЛ") : "УМЕНЬШЕНИЕ ДВИЖЕНИЯ", 173, ink)
+                } else { rowText(id == "beam" ? "УМЕНЬШЕНИЕ ДВИЖЕНИЯ" : "ПОВЫШЕННЫЙ КОНТРАСТ", 173, dim) }
             case "preview": title = "BUNKER  /  АБВ 012      ↵ ПОВТОРИТЬ ЛУЧ"
             case "defaults": title = "СБРОСИТЬ"
             default: title = "ЗАКРЫТЬ    ESC"
             }
             rowText(title, x + 14, id == "preview" ? mint : ink)
             let value: String? = switch id {
-            case "glow", "lines", "lens": "\(Int(((values.level(id)) * 100).rounded()))%"
-            case "beam": values.beam ? "Вкл" : "Выкл"
+            case "glow", "lines", "lens", "beam": "\(Int(((values.level(id)) * 100).rounded()))%"
             default: nil
             }
             ctx.registerHit(HitRegion(id: id, rectPt: rect, zOrder: 12, role: .button, label: title, value: value,
