@@ -20,7 +20,24 @@ struct BUNKERApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1220, height: 815)
         .restorationBehavior(.disabled)
+        .commands {
+            if ArchivePage.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas) {
+                DisplayCommands()
+            }
+        }
         Settings { DisplaySettings() }
+    }
+}
+
+private struct DisplayCommands: Commands {
+    @FocusedValue(\.displayCommand) private var command
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Настройки…") { command?.open() }
+                .keyboardShortcut(",", modifiers: .command)
+                .disabled(command == nil)
+        }
     }
 }
 
