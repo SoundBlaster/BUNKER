@@ -133,7 +133,7 @@ extension SearchPage {
             label("ПРОЕКТЫ  \(Panel.count(frame.projects))", right - 245, 16, 12, dim, 113)
         }
         ctx.addRect(CGRect(x: right - 123, y: 14, width: 1, height: 19), fill: rule)
-        tool("display", "gearshape", "Эффекты дисплея и клавиши ⌘/", right - 102, 9)
+        tool("display", "gearshape", "Эффекты дисплея", right - 102, 9)
         tool("open", "folder", "Выбрать архив", right - 67, 9)
         tool("reload", "arrow.clockwise", "Обновить архив", right - 32, 9)
         for y in [CGFloat(48), h - 13] {
@@ -182,9 +182,19 @@ extension SearchPage {
             label(parts[0], start, h - 40, 12, base)
             label(String(hints.dropFirst(parts[0].count + 3)), start + CGFloat(parts[0].count + 3) * 7.3, h - 40, 12, dim)
             label("⌘/ КЛАВИШИ", right - 84, h - 40, 12, blue)
+            ctx.registerHit(HitRegion(id: "help", rectPt: CGRect(x: right - 96, y: h - 47, width: 96, height: 30),
+                                      role: .button, label: "Клавиатура ⌘/", isFocused: focus == "help",
+                                      suppressDefaultFocusRing: true))
+            if focus == "help" {
+                ctx.addRect(CGRect(x: right - 96, y: h - 47, width: 96, height: 30), fill: .zero,
+                            border: gold, borderWidthPt: 1)
+            }
             if returnFocus != nil {
                 ctx.activeModalMinZOrder = 10
-                ctx.withLayer(.menuOverlay) { displayPanel(ctx, viewportPt) }
+                ctx.withLayer(.menuOverlay) {
+                    if showingHelp { keyboardPanel(ctx, viewportPt) }
+                    else { displayPanel(ctx, viewportPt) }
+                }
             } else if let anchor {
                 ctx.activeModalMinZOrder = 10
                 ctx.withLayer(.menuOverlay) {
@@ -670,36 +680,97 @@ extension SearchPage {
         }
     }
 
-    private func displayPanel(_ ctx: RenderContext, _ viewport: CGSize) {
-        let box = CGRect(x: (viewport.width - 560) / 2, y: (viewport.height - 310) / 2, width: 560, height: 310)
+    private func modal(_ ctx: RenderContext, _ size: CGSize, height: CGFloat, width: CGFloat) -> CGRect {
+        let box = CGRect(x: ((size.width - width) / 2).rounded(), y: ((size.height - height) / 2).rounded(),
+                         width: width, height: height)
+        let screen = CGRect(origin: .zero, size: size)
         finish.opaqueMenu = box
-        ctx.registerHit(HitRegion(id: "dismiss", rectPt: CGRect(origin: .zero, size: viewport),
-                                  zOrder: 10, label: "Закрыть настройки"))
-        ctx.addRect(box, fill: base, border: mint, borderWidthPt: 2)
-        func text(_ value: String, _ y: CGFloat, _ ink: Ink) {
-            ctx.drawText(value, xPt: Float(box.minX + 28), yPt: Float(box.minY + y),
-                         role: .monoMedium, sizePt: 14, color: ink)
+        ctx.registerHit(HitRegion(id: "dismiss", rectPt: screen, zOrder: 10, label: "Закрыть"))
+        ctx.registerHit(HitRegion(id: "panel", rectPt: box, zOrder: 11, role: .staticText, label: showingHelp ? "Клавиатура" : "Эффекты"))
+        ctx.addRect(screen, fill: Ink(0, 0, 0, 0.68))
+        ctx.addRect(box, fill: base, border: mint, borderWidthPt: 1)
+        return box
+    }
+
+    private func keyboardPanel(_ ctx: RenderContext, _ size: CGSize) {
+        let box = modal(ctx, size, height: 514, width: 816)
+        ctx.addRect(CGRect(origin: box.origin, size: CGSize(width: box.width, height: 40)), fill: mint)
+        func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ font: CGFloat, _ color: Ink) {
+            ctx.drawText(value, xPt: Float(box.minX + x), yPt: Float(box.minY + y),
+                         role: .monoMedium, sizePt: font, color: color)
         }
-        text("BUNKER  /  ЭКРАН И КЛАВИШИ                         ⌘/", 17, mint)
+        text("КЛАВИАТУРА", 18, 9, 18, base)
+        text("ESC   ЗАКРЫТЬ", 701, 13, 12, base)
+        ctx.registerHit(HitRegion(id: "done", rectPt: CGRect(x: box.maxX - 130, y: box.minY, width: 130, height: 40),
+                                  zOrder: 12, role: .button, label: "Закрыть", isFocused: true, suppressDefaultFocusRing: true))
+        ctx.addRect(CGRect(x: box.midX, y: box.minY + 54, width: 1, height: 412), fill: rule)
+        for (column, rows) in [KeyboardGuide.left, KeyboardGuide.right].enumerated() {
+            let x = CGFloat(21 + column * 412)
+            var y: CGFloat = 54
+            for (i, row) in rows.enumerated() {
+                let heading = row.0.isEmpty
+                if heading { y += 6 }
+                else { text(row.0.uppercased(), x, y, 12, gold) }
+                text(row.1.uppercased(), x + (heading ? 0 : 107), y, heading ? 14 : 13, heading ? mint : light)
+                ctx.registerHit(HitRegion(id: "guide-\(column)-\(i)",
+                                          rectPt: CGRect(x: box.minX + x, y: box.minY + y, width: 360, height: 20),
+                                          zOrder: 12, role: .staticText, label: row.0 + " " + row.1))
+                y += 25
+            }
+        }
+        ctx.addRect(CGRect(x: box.minX, y: box.maxY - 34, width: box.width, height: 1), fill: rule)
+        text("БУКВЫ И / РАБОТАЮТ ВНЕ ПОЛЕЙ ВВОДА.   ⌘/   СПРАВКА", 196, 489, 12, dim)
+    }
+
+    private func displayPanel(_ ctx: RenderContext, _ viewport: CGSize) {
+        let box = modal(ctx, viewport, height: 390, width: 500)
+        func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ ink: Ink, size: CGFloat = 14) {
+            ctx.drawText(value, xPt: Float(box.minX + x), yPt: Float(box.minY + y),
+                         role: .monoMedium, sizePt: size, color: ink)
+        }
+        text("ЭФФЕКТЫ ДИСПЛЕЯ", 22, 18, mint, size: 17)
         let values = frame.effects
-        let titles = ["СВЕЧЕНИЕ       ‹  \(Int((values.glow * 100).rounded()))%  ›",
-                      "ПОЛОСЫ         ‹  \(Int((values.lines * 100).rounded()))%  ›",
-                      "ЛУЧ            " + (values.beam ? "ВКЛ" : "ВЫКЛ"), "ЗАКРЫТЬ   ESC"]
         for (i, id) in Self.controls.enumerated() {
-            let y: CGFloat = i == 3 ? 255 : 48 + CGFloat(i) * 42
-            let rect = CGRect(x: box.minX + 16, y: box.minY + y, width: 528, height: 34)
+            let bottom = i >= 4
+            let y: CGFloat = bottom ? 330 : 58 + CGFloat(i) * 54
+            let x: CGFloat = id == "done" ? 256 : 20
+            let rect = CGRect(x: box.minX + x, y: box.minY + y, width: bottom ? 224 : 460, height: 42)
             let active = focus == id
+            let enabled = frame.allows(id)
+            let ink = !enabled ? dim : active ? gold : light
             ctx.addRect(rect, fill: active ? wash : base, border: active ? gold : rule, borderWidthPt: 1)
             if active { trace(ctx, rect) }
-            let enabled = frame.allows(id)
-            let title = enabled ? titles[i] : id == "beam" ? "ЛУЧ   /   УМЕНЬШЕНИЕ ДВИЖЕНИЯ" : "ПОЛОСЫ   /   ПОВЫШЕННЫЙ КОНТРАСТ"
-            text(title, y + 8, enabled ? active ? gold : light : dim)
-            ctx.registerHit(HitRegion(id: id, rectPt: rect, zOrder: 11, role: .button, label: title,
+            let title: String
+            switch id {
+            case "glow", "lines":
+                let level = id == "glow" ? values.glow : values.lines
+                title = id == "glow" ? "СВЕЧЕНИЕ" : "ПОЛОСЫ"
+                if enabled {
+                    text("−", 150, y + 11, ink)
+                    for j in 0..<20 {
+                        ctx.addRect(CGRect(x: rect.minX + 152 + CGFloat(j * 10), y: rect.minY + 14, width: 7, height: 14),
+                                    fill: j < Int((level * 20).rounded()) ? mint : rule)
+                    }
+                    text("+", 386, y + 11, ink)
+                    text("\(Int((level * 100).rounded()))%", 426, y + 11, ink)
+                } else { text("ПОВЫШЕННЫЙ КОНТРАСТ", 173, y + 11, dim) }
+            case "beam":
+                title = "ЛУЧ"
+                text(enabled ? (values.beam ? "ВКЛ" : "ВЫКЛ") : "УМЕНЬШЕНИЕ ДВИЖЕНИЯ", 173, y + 11, ink)
+            case "preview": title = "BUNKER  /  АБВ 012      ↵ ПОВТОРИТЬ ЛУЧ"
+            case "defaults": title = "СБРОСИТЬ"
+            default: title = "ЗАКРЫТЬ    ESC"
+            }
+            text(title, x + 14, y + 11, id == "preview" ? mint : ink)
+            let value: String? = switch id {
+            case "glow", "lines": "\(Int(((id == "glow" ? values.glow : values.lines) * 100).rounded()))%"
+            case "beam": values.beam ? "Вкл" : "Выкл"
+            default: nil
+            }
+            ctx.registerHit(HitRegion(id: id, rectPt: rect, zOrder: 12, role: .button, label: title, value: value,
                                       isFocused: active, isEnabled: enabled, isInteractive: enabled,
                                       suppressDefaultFocusRing: true))
         }
-        text("↑↓ ВЫБОР    ←→ ИЗМЕНИТЬ    ПРОБЕЛ / КЛИК СЛЕДУЮЩЕЕ", 181, light)
-        text("⌘O АРХИВ    ⌘R ОБНОВИТЬ    ⌘F ПОИСК    ⌘K ФИЛЬТРЫ", 207, dim)
-        text("⌘I ИНСПЕКТОР    ⇧⌘F В БЕСЕДЕ    ⇧⌘C ЦИТАТА", 229, dim)
+        text("↑↓ ВЫБОР    ←→ ШАГ 5%    ПРОБЕЛ ПРИМЕНИТЬ", 30, 288, dim, size: 13)
     }
 }
