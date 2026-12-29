@@ -112,8 +112,10 @@ extension SearchPage {
             ctx.addRect(CGRect(x: left + (i.isMultiple(of: 2) ? 0 : 7), y: CGFloat(i * 5 + 12),
                                width: i == 2 ? 23 : 16, height: 3), fill: mint)
         }
-        label("BUNKER", left + 34, 11, 21, light)
-        label("/  АРХИВ ДИАЛОГОВ", left + 135, 15, 14, mint)
+        let bar = CGRect(x: left, y: 9, width: right - left, height: 28)
+        ctx.controlTitle("BUNKER", in: bar, x: left + 34, size: 21, color: light)
+        let brandWidth = ctx.atlas.measureWidth(text: "BUNKER", role: ControlFont.archive.role, sizePt: 21)
+        ctx.controlTitle("/  АРХИВ ДИАЛОГОВ", in: bar, x: left + 34 + brandWidth + 23, size: 14, color: mint)
         func tool(_ id: String, _ name: String, _ title: String, _ x: CGFloat, _ y: CGFloat,
                   shortcut: String? = nil) {
             let rect = CGRect(x: x, y: y, width: shortcut == nil ? 32 : (shortcut?.count ?? 0) > 3 ? 128 : 58, height: 28)
@@ -129,8 +131,8 @@ extension SearchPage {
                                       isFocused: focus == id, suppressDefaultFocusRing: true))
         }
         if let count = frame.count, w >= 840 {
-            label("ДИАЛОГИ  \(Panel.count(count))", right - 390, 16, 12, dim, 141)
-            label("ПРОЕКТЫ  \(Panel.count(frame.projects))", right - 245, 16, 12, dim, 113)
+            ctx.controlTitle("ДИАЛОГИ  \(Panel.count(count))", in: bar, x: right - 390, size: 12, color: dim, limit: 141)
+            ctx.controlTitle("ПРОЕКТЫ  \(Panel.count(frame.projects))", in: bar, x: right - 245, size: 12, color: dim, limit: 113)
         }
         ctx.addRect(CGRect(x: right - 123, y: 14, width: 1, height: 19), fill: rule)
         tool("display", "gearshape", "Эффекты дисплея", right - 102, 9)
@@ -227,7 +229,8 @@ extension SearchPage {
             let end = box.maxX - length - reserve - 14
             let start = box.minX + 30 + ctx.atlas.measureWidth(text: title, role: ControlFont.archive.role, sizePt: 14)
             if end > start + 24 {
-                label(String(repeating: "╱", count: Int((end - start) / 7)), start, 175, 10, rule, end - start - 10)
+                ctx.controlTitle(String(repeating: "╱", count: Int((end - start) / 7)), in: header,
+                                 x: start, size: 10, color: rule, limit: end - start - 10)
             }
             ctx.controlTitle(count, in: header, x: end, size: 13, color: light)
         }
@@ -408,12 +411,14 @@ extension SearchPage {
             ctx.registerHit(HitRegion(id: "find", rectPt: input, role: .searchField, label: "В этой беседе",
                                       value: local.text, isFocused: local.isEditing, suppressDefaultFocusRing: true))
             if !local.text.isEmpty { tool("clear-find", "xmark", "Очистить поиск в беседе", input.maxX - 32, 256) }
-            label(inspector.term.isEmpty ? "СООБЩЕНИЯ" : "СОВПАДЕНИЯ", input.minX, 298, 12, dim)
+            let navigation = CGRect(x: input.minX, y: 291, width: input.width, height: 28)
+            ctx.controlTitle(inspector.term.isEmpty ? "СООБЩЕНИЯ" : "СОВПАДЕНИЯ", in: navigation,
+                             x: input.minX, size: 12, color: dim)
             let position = inspector.searching ? "…" : inspector.count == 0 ? "0" : "\(inspector.cursor + 1) / \(inspector.count)"
             let length = ctx.atlas.measureWidth(text: position, role: ControlFont.archive.role, sizePt: 12)
-            label(position, input.maxX - 70 - min(length, 80), 298, 12, gold, 80)
-            tool("previous", "chevron.up", "Предыдущее", input.maxX - 64, 291)
-            tool("next", "chevron.down", "Следующее", input.maxX - 32, 291)
+            ctx.controlTitle(position, in: navigation, x: input.maxX - 70 - min(length, 80), size: 12, color: gold, limit: 80)
+            tool("previous", "chevron.up", "Предыдущее", input.maxX - 64, navigation.minY)
+            tool("next", "chevron.down", "Следующее", input.maxX - 32, navigation.minY)
             let zone = CGRect(x: box.minX + 1, y: 323, width: box.width - 2, height: max(1, box.height - 178))
             let visible = previews.prepare(inspector, zone: zone, ctx: ctx, axis: &inspection, reveal: &revealInspector)
             if inspector.count == 0 {
@@ -699,10 +704,6 @@ extension SearchPage {
         let box = modal(ctx, size, height: 514, width: 816)
         let header = CGRect(origin: box.origin, size: CGSize(width: box.width, height: 40))
         ctx.addRect(header, fill: mint)
-        func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ font: CGFloat, _ color: Ink) {
-            ctx.drawText(value, xPt: Float(box.minX + x), yPt: Float(box.minY + y),
-                         role: ControlFont.archive.role, sizePt: font, color: color)
-        }
         ctx.controlTitle("КЛАВИАТУРА", in: header, x: box.minX + 18, size: 18, color: base)
         ctx.controlTitle("ESC   ЗАКРЫТЬ", in: header, x: box.minX + 701, size: 12, color: base)
         ctx.registerHit(HitRegion(id: "done", rectPt: CGRect(x: box.maxX - 130, y: box.minY, width: 130, height: 40),
@@ -714,25 +715,27 @@ extension SearchPage {
             for (i, row) in rows.enumerated() {
                 let heading = row.0.isEmpty
                 if heading { y += 6 }
-                else { text(row.0.uppercased(), x, y, 12, gold) }
-                text(row.1.uppercased(), x + (heading ? 0 : 107), y, heading ? 14 : 13, heading ? mint : light)
-                ctx.registerHit(HitRegion(id: "guide-\(column)-\(i)",
-                                          rectPt: CGRect(x: box.minX + x, y: box.minY + y, width: 360, height: 20),
+                let line = CGRect(x: box.minX + x, y: box.minY + y, width: 360, height: 20)
+                if !heading {
+                    ctx.controlTitle(row.0.uppercased(), in: line, x: line.minX, size: 12, color: gold)
+                }
+                ctx.controlTitle(row.1.uppercased(), in: line, x: line.minX + (heading ? 0 : 107),
+                                 size: heading ? 14 : 13, color: heading ? mint : light)
+                ctx.registerHit(HitRegion(id: "guide-\(column)-\(i)", rectPt: line,
                                           zOrder: 12, role: .staticText, label: row.0 + " " + row.1))
                 y += 25
             }
         }
         ctx.addRect(CGRect(x: box.minX, y: box.maxY - 34, width: box.width, height: 1), fill: rule)
-        text("БУКВЫ И / РАБОТАЮТ ВНЕ ПОЛЕЙ ВВОДА.   ⌘/   СПРАВКА", 196, 489, 12, dim)
+        let footer = CGRect(x: box.minX, y: box.maxY - 34, width: box.width, height: 34)
+        ctx.controlTitle("БУКВЫ И / РАБОТАЮТ ВНЕ ПОЛЕЙ ВВОДА.   ⌘/   СПРАВКА", in: footer,
+                         x: box.minX + 196, size: 12, color: dim)
     }
 
     private func displayPanel(_ ctx: RenderContext, _ viewport: CGSize) {
         let box = modal(ctx, viewport, height: 444, width: 500)
-        func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ ink: Ink, size: CGFloat = 14) {
-            ctx.drawText(value, xPt: Float(box.minX + x), yPt: Float(box.minY + y),
-                         role: ControlFont.archive.role, sizePt: size, color: ink)
-        }
-        text("ЭФФЕКТЫ ДИСПЛЕЯ", 22, 18, mint, size: 17)
+        let header = CGRect(origin: box.origin, size: CGSize(width: box.width, height: 58))
+        ctx.controlTitle("ЭФФЕКТЫ ДИСПЛЕЯ", in: header, x: box.minX + 22, size: 17, color: mint)
         let values = frame.effects
         for (i, id) in Self.controls.enumerated() {
             let bottom = i >= 5
@@ -778,6 +781,7 @@ extension SearchPage {
                                       isFocused: active, isEnabled: enabled, isInteractive: enabled,
                                       suppressDefaultFocusRing: true))
         }
-        text("↑↓ ВЫБОР    ←→ ШАГ 5%    ПРОБЕЛ ПРИМЕНИТЬ", 30, 342, dim, size: 13)
+        let hint = CGRect(x: box.minX, y: box.minY + 316, width: box.width, height: 68)
+        ctx.controlTitle("↑↓ ВЫБОР    ←→ ШАГ 5%    ПРОБЕЛ ПРИМЕНИТЬ", in: hint, x: box.minX + 30, size: 13, color: dim)
     }
 }
