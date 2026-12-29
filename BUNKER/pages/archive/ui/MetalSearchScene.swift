@@ -733,13 +733,14 @@ extension SearchPage {
     }
 
     private func displayPanel(_ ctx: RenderContext, _ viewport: CGSize) {
-        let box = modal(ctx, viewport, height: 444, width: 500)
+        let height = CGFloat(Self.controls.count - 2) * 54 + 174
+        let box = modal(ctx, viewport, height: height, width: 500)
         let header = CGRect(origin: box.origin, size: CGSize(width: box.width, height: 58))
         ctx.controlTitle("ЭФФЕКТЫ ДИСПЛЕЯ", in: header, x: box.minX + 22, size: 17, color: mint)
         let values = frame.effects
         for (i, id) in Self.controls.enumerated() {
-            let bottom = i >= 5
-            let y: CGFloat = bottom ? 384 : 58 + CGFloat(i) * 54
+            let bottom = i >= Self.controls.count - 2
+            let y: CGFloat = bottom ? height - 60 : 58 + CGFloat(i) * 54
             let x: CGFloat = id == "done" ? 256 : 20
             let rect = CGRect(x: box.minX + x, y: box.minY + y, width: bottom ? 224 : 460, height: 42)
             let active = focus == id
@@ -752,9 +753,16 @@ extension SearchPage {
             }
             let title: String
             switch id {
-            case "glow", "lines", "lens":
+            case let id where Self.levels.contains(id):
                 let level = values.level(id)
-                title = id == "lens" ? "CRT-ЛИНЗА" : id == "glow" ? "СВЕЧЕНИЕ" : "ПОЛОСЫ"
+                title = switch id {
+                case "lens": "CRT-ЛИНЗА"
+                case "glow": "СВЕЧЕНИЕ"
+                #if DEBUG
+                case "debugCurve": "DEBUG ИЗГИБ"
+                #endif
+                default: "ПОЛОСЫ"
+                }
                 if enabled {
                     rowText("−", 150, ink)
                     for j in 0..<20 {
@@ -773,7 +781,7 @@ extension SearchPage {
             }
             rowText(title, x + 14, id == "preview" ? mint : ink)
             let value: String? = switch id {
-            case "glow", "lines", "lens": "\(Int(((values.level(id)) * 100).rounded()))%"
+            case let id where Self.levels.contains(id): "\(Int(((values.level(id)) * 100).rounded()))%"
             case "beam": values.beam ? "Вкл" : "Выкл"
             default: nil
             }
@@ -781,7 +789,7 @@ extension SearchPage {
                                       isFocused: active, isEnabled: enabled, isInteractive: enabled,
                                       suppressDefaultFocusRing: true))
         }
-        let hint = CGRect(x: box.minX, y: box.minY + 316, width: box.width, height: 68)
+        let hint = CGRect(x: box.minX, y: box.maxY - 128, width: box.width, height: 68)
         ctx.controlTitle("↑↓ ВЫБОР    ←→ ШАГ 5%    ПРОБЕЛ ПРИМЕНИТЬ", in: hint, x: box.minX + 30, size: 13, color: dim)
     }
 }

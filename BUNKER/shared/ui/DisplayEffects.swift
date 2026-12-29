@@ -11,6 +11,9 @@ struct DisplayEffects: Equatable {
 
     func level(_ id: String) -> Double {
         switch id {
+        #if DEBUG
+        case "debugCurve": debugCurve
+        #endif
         case "lens": lens
         case "lines": lines
         default: glow

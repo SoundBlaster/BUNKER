@@ -90,6 +90,16 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(changes["display.glow"] == 0.95)
     page.handleAction(id: "lens", pointPt: CGPoint(x: 1000, y: 0), modifiers: [], clickCount: 1)
     #expect(changes["display.lens"] == 0.05)
+    #if DEBUG
+    key(kVK_Tab)
+    #expect(page.focus == "debugCurve")
+    key(kVK_RightArrow)
+    #expect(changes["debug.crtCurve"] == 0.05)
+    let midpoint = CGPoint(x: canvas.bounds.midX + 22, y: 0)
+    page.handleAction(id: "debugCurve", pointPt: midpoint, modifiers: [], clickCount: 1)
+    #expect(changes["debug.crtCurve"] == 0.5)
+    #expect(changes["display.lens"] == 0.05)
+    #endif
     page.setFocus("glow")
     var writes = [String]()
     page.saveEffect = { key, _ in writes.append(key) }
@@ -97,7 +107,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(page.focus == "lines")
     page.update(SearchFrame(model, reduceMotion: true, highContrast: true), canvas: canvas)
     #expect(page.focus == "glow")
-    for id in ["beam", "lines", "lens"] {
+    for id in ["beam", "lines", "lens", "debugCurve"] {
         page.handleAction(id: id, pointPt: .zero, modifiers: [], clickCount: 1)
         #expect(page.focus == "glow")
     }

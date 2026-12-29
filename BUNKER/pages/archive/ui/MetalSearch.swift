@@ -96,7 +96,7 @@ struct SearchFrame {
     let highContrast: Bool
 
     func allows(_ id: String) -> Bool {
-        !((id == "lines" || id == "lens") && highContrast || id == "beam" && reduceMotion)
+        !((id == "lines" || id == "lens" || id == "debugCurve") && highContrast || id == "beam" && reduceMotion)
     }
 
     @MainActor init(_ model: ArchiveModel, effects: DisplayEffects = .init(),
@@ -160,7 +160,12 @@ final class SearchPage: ZeroKitPageController {
     var showingHelp = false
     private var resumeReader: UUID?
     var saveEffect: (String, Any) -> Void = { UserDefaults.standard.set($1, forKey: $0) }
-    static let controls = ["glow", "lines", "lens", "beam", "preview", "defaults", "done"]
+    #if DEBUG
+    static let levels = ["glow", "lines", "lens", "debugCurve"]
+    #else
+    static let levels = ["glow", "lines", "lens"]
+    #endif
+    static let controls = levels + ["beam", "preview", "defaults", "done"]
     var textInputDelegate: ZeroKitTextInputDelegate? {
         if filters.input.isEditing { return filters.input }
         return local.isEditing ? local : field.isEditing ? field : nil
@@ -339,6 +344,15 @@ final class SearchPage: ZeroKitPageController {
             if id == "dismiss" || id == "done" { toggleDisplay() }
             else if !showingHelp, Self.controls.contains(id), frame.allows(id) {
                 setFocus(id)
+                #if DEBUG
+                if id == "debugCurve", let canvas {
+                    let position = pointPt.x - (canvas.bounds.midX - 78)
+                    if (0...200).contains(position) {
+                        saveEffect("debug.crtCurve", Double(position / 10).rounded() / 20)
+                        return
+                    }
+                }
+                #endif
                 changeDisplay(pointPt.x < (canvas?.bounds.midX ?? 0) ? -1 : 1)
             }
             return
@@ -699,10 +713,17 @@ extension SearchPage {
         guard frame.allows(focus) else { return }
         let values = frame.effects
         switch focus {
-        case "glow", "lines", "lens":
+        case let id where Self.levels.contains(id):
             let current = values.level(focus)
             let step = Int((current * 20).rounded()) + delta
-            saveEffect("display." + focus, Double(min(20, max(0, step))) / 20)
+            let value = Double(min(20, max(0, step))) / 20
+            #if DEBUG
+            if id == "debugCurve" {
+                saveEffect("debug.crtCurve", value)
+                return
+            }
+            #endif
+            saveEffect("display." + id, value)
         case "beam":
             saveEffect("display.beam", !values.beam)
             if !values.beam { beamStart = CACurrentMediaTime() }
@@ -737,7 +758,7 @@ extension SearchPage {
             let i = ids.firstIndex(of: focus) ?? 0
             setFocus(ids[(i + (back ? -1 : 1) + ids.count) % ids.count])
         case kVK_LeftArrow, kVK_RightArrow:
-            if ["glow", "lines", "lens", "beam"].contains(focus) { changeDisplay(code == kVK_LeftArrow ? -1 : 1) }
+            if Self.levels.contains(focus) || focus == "beam" { changeDisplay(code == kVK_LeftArrow ? -1 : 1) }
         case kVK_Return, kVK_ANSI_KeypadEnter, kVK_Space: changeDisplay(1)
         default: break
         }
