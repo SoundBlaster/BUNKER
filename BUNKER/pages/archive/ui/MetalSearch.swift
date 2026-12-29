@@ -188,7 +188,8 @@ final class SearchPage: ZeroKitPageController {
     var showingHelp = false
     private var resumeReader: UUID?
     var saveEffect: (String, Any) -> Void = { UserDefaults.standard.set($1, forKey: $0) }
-    static let controls = ["glow", "lines", "lens", "beam", "preview", "defaults", "done"]
+    let display = DisplayPanel()
+    static let controls = DisplayPanel.rows.map(\.id)
     var textInputDelegate: ZeroKitTextInputDelegate? {
         if filters.input.isEditing { return filters.input }
         return local.isEditing ? local : field.isEditing ? field : nil
@@ -375,12 +376,10 @@ final class SearchPage: ZeroKitPageController {
             if id == "dismiss" || id == "done" { toggleDisplay() }
             else if !showingHelp, Self.controls.contains(id), frame.allows(id) {
                 setFocus(id)
-                if ["glow", "lines", "lens", "beam"].contains(id), let canvas {
-                    let position = pointPt.x - (canvas.bounds.midX - 78)
-                    if (0...200).contains(position) {
-                        saveLevel(id, step: Int((position / 10).rounded()))
-                        return
-                    }
+                if DisplayPanel.levels.contains(id), let canvas,
+                   let step = DisplayPanel.step(atX: pointPt.x, viewportWidth: canvas.bounds.width) {
+                    saveLevel(id, step: step)
+                    return
                 }
                 changeDisplay(pointPt.x < (canvas?.bounds.midX ?? 0) ? -1 : 1)
             }
@@ -767,7 +766,8 @@ extension SearchPage {
     }
 
     private func saveLevel(_ id: String, step: Int) {
-        let level = Double(min(20, max(0, step))) / 20
+        let steps = DisplayPanel.scale.steps
+        let level = Double(min(steps, max(0, step))) / Double(steps)
         if id == "beam" {
             beamStart = level > 0 ? CACurrentMediaTime() : nil
             saveEffect("display.beamBrightness", level)
@@ -783,7 +783,7 @@ extension SearchPage {
         switch focus {
         case "glow", "lines", "lens", "beam":
             let current = values.level(focus)
-            let step = Int((current * 20).rounded()) + delta
+            let step = Int((current * Double(DisplayPanel.scale.steps)).rounded()) + delta
             saveLevel(focus, step: step)
         case "defaults":
             let defaults = DisplayEffects()

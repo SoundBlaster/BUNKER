@@ -127,7 +127,7 @@
 
 ## Сборка и тесты
 
-Нужен Xcode с поддержкой Swift 6.2 и формата Icon Composer. Проект ожидает соседний checkout `../SiloUI` с пакетами `SiloCore`, `SiloComponents`, `SiloCanvas`, `SiloZeroKit` с поддержкой macOS, `SiloPhosphor` и `SiloInteraction`. Для воспроизводимой сборки используйте [SiloUI `7763178`](https://github.com/SoundBlaster/SiloUI/commit/776317834f081c07a2b691f3eed635fec31d7fba) с ZeroKit 1.3.0, как в CI. Сам ChatGPTDialogs поставляет внешний исполняемый файл и архив. Его исходники для сборки BUNKER не требуются.
+Нужен Xcode с поддержкой Swift 6.2 и формата Icon Composer. Проект ожидает соседний checkout `../SiloUI` с пакетами `SiloCore`, `SiloComponents`, `SiloCanvas`, `SiloZeroKit` с поддержкой macOS, `SiloPhosphor` и `SiloInteraction`. Для воспроизводимой сборки используйте [SiloUI `5d950c1`](https://github.com/SoundBlaster/SiloUI/commit/5d950c10e62194d75c898fd6f0ef12afd42cfb8c) с ZeroKit 1.3.0, как в CI. Сам ChatGPTDialogs поставляет внешний исполняемый файл и архив. Его исходники для сборки BUNKER не требуются.
 
 Откройте `BUNKER.xcodeproj` и выберите схему `BUNKER` для My Mac. Проект хранится в Git. После изменения `project.yml` его можно обновить через `xcodegen generate`.
 
