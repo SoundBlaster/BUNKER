@@ -4,10 +4,19 @@ struct DisplayEffects: Equatable {
     var glow = 1.0
     var lines = 0.7
     var beam = true
+    var lens = 0.0
+
+    func level(_ id: String) -> Double {
+        switch id {
+        case "lens": lens
+        case "lines": lines
+        default: glow
+        }
+    }
 
     func resolved(reduceMotion: Bool, highContrast: Bool) -> Self {
         Self(glow: min(1, max(0, glow)), lines: highContrast ? 0 : min(1, max(0, lines)),
-             beam: beam && !reduceMotion)
+             beam: beam && !reduceMotion, lens: highContrast ? 0 : min(1, max(0, lens)))
     }
 }
 
@@ -18,12 +27,13 @@ extension EnvironmentValues {
 struct DisplayPreferences: DynamicProperty {
     @AppStorage("display.glow") var glow = DisplayEffects().glow
     @AppStorage("display.lines") var lines = DisplayEffects().lines
+    @AppStorage("display.lens") var lens = DisplayEffects().lens
     @AppStorage("display.beam") var beam = DisplayEffects().beam
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.colorSchemeContrast) var contrast
 
     var current: DisplayEffects {
-        DisplayEffects(glow: glow, lines: lines, beam: beam)
+        DisplayEffects(glow: glow, lines: lines, beam: beam, lens: lens)
             .resolved(reduceMotion: reduceMotion, highContrast: contrast == .increased)
     }
 }

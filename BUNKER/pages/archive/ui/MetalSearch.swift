@@ -96,7 +96,7 @@ struct SearchFrame {
     let highContrast: Bool
 
     func allows(_ id: String) -> Bool {
-        !(id == "lines" && highContrast || id == "beam" && reduceMotion)
+        !((id == "lines" || id == "lens") && highContrast || id == "beam" && reduceMotion)
     }
 
     @MainActor init(_ model: ArchiveModel, effects: DisplayEffects = .init(),
@@ -151,6 +151,7 @@ final class SearchPage: ZeroKitPageController {
                                           fontSizePt: 17, fontRole: .monoMedium, maxLength: 256)
     let filters = MetalFilters()
     let finish = SiloInteractiveEffects()
+    let lens = CRTLens()
     var beamStart: CFTimeInterval?
     var tracePanel = false
     var activityStart: CFTimeInterval?
@@ -159,7 +160,7 @@ final class SearchPage: ZeroKitPageController {
     var showingHelp = false
     private var resumeReader: UUID?
     var saveEffect: (String, Any) -> Void = { UserDefaults.standard.set($1, forKey: $0) }
-    static let controls = ["glow", "lines", "beam", "preview", "defaults", "done"]
+    static let controls = ["glow", "lines", "lens", "beam", "preview", "defaults", "done"]
     var textInputDelegate: ZeroKitTextInputDelegate? {
         if filters.input.isEditing { return filters.input }
         return local.isEditing ? local : field.isEditing ? field : nil
@@ -220,7 +221,11 @@ final class SearchPage: ZeroKitPageController {
 
     func update(_ next: SearchFrame, canvas: ZeroKitCanvasView) {
         let initial = self.canvas == nil
-        if self.canvas !== canvas { finish.install(on: canvas) }
+        if self.canvas !== canvas {
+            finish.install(on: canvas)
+            lens.install(on: canvas)
+        }
+        lens.strength = next.effects.lens
         // Full-frame bloom also affects body text and filled areas. Match the softer per-label treatment.
         finish.glow = next.effects.glow * 0.19
         finish.lines = next.effects.lines * 0.65
@@ -694,8 +699,8 @@ extension SearchPage {
         guard frame.allows(focus) else { return }
         let values = frame.effects
         switch focus {
-        case "glow", "lines":
-            let current = focus == "glow" ? values.glow : values.lines
+        case "glow", "lines", "lens":
+            let current = values.level(focus)
             let step = Int((current * 20).rounded()) + delta
             saveEffect("display." + focus, Double(min(20, max(0, step))) / 20)
         case "beam":
@@ -704,6 +709,7 @@ extension SearchPage {
         case "defaults":
             let defaults = DisplayEffects()
             saveEffect("display.glow", defaults.glow)
+            if frame.allows("lens") { saveEffect("display.lens", defaults.lens) }
             if frame.allows("lines") { saveEffect("display.lines", defaults.lines) }
             if frame.allows("beam") { saveEffect("display.beam", defaults.beam) }
         case "preview":
@@ -728,7 +734,7 @@ extension SearchPage {
             let i = ids.firstIndex(of: focus) ?? 0
             setFocus(ids[(i + (back ? -1 : 1) + ids.count) % ids.count])
         case kVK_LeftArrow, kVK_RightArrow:
-            if ["glow", "lines", "beam"].contains(focus) { changeDisplay(code == kVK_LeftArrow ? -1 : 1) }
+            if ["glow", "lines", "lens", "beam"].contains(focus) { changeDisplay(code == kVK_LeftArrow ? -1 : 1) }
         case kVK_Return, kVK_ANSI_KeypadEnter, kVK_Space: changeDisplay(1)
         default: break
         }

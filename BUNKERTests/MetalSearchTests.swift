@@ -87,13 +87,16 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(page.focus == "glow")
     key(kVK_LeftArrow)
     #expect(changes["display.glow"] == 0.95)
+    page.handleAction(id: "lens", pointPt: CGPoint(x: 1000, y: 0), modifiers: [], clickCount: 1)
+    #expect(changes["display.lens"] == 0.05)
+    page.setFocus("glow")
     var writes = [String]()
     page.saveEffect = { key, _ in writes.append(key) }
     key(kVK_Tab)
     #expect(page.focus == "lines")
     page.update(SearchFrame(model, reduceMotion: true, highContrast: true), canvas: canvas)
     #expect(page.focus == "glow")
-    for id in ["beam", "lines"] {
+    for id in ["beam", "lines", "lens"] {
         page.handleAction(id: id, pointPt: .zero, modifiers: [], clickCount: 1)
         #expect(page.focus == "glow")
     }
@@ -335,6 +338,9 @@ func metalSearchOpensDemoMatch() async throws {
         try data.write(to: URL(filePath: output + "." + name + ".png"))
     }
     try capture("recent")
+    page.update(SearchFrame(model, effects: .init(lens: 1)), canvas: canvas)
+    try capture("lens")
+    page.update(SearchFrame(model), canvas: canvas)
     let initial = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
     canvas.installSceneForTesting(initial.scene)
     canvas.insertText("послесвечение", replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -422,6 +428,10 @@ func metalSearchOpensDemoMatch() async throws {
     #expect(model.request.query == "послесвечение")
     page.toggleDisplay()
     let panel = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
+    #expect(panel.scene.hitRegions.contains { $0.id == "lens" })
+    page.update(SearchFrame(model, effects: .init(lens: 1)), canvas: canvas)
+    try capture("lens-settings")
+    page.update(SearchFrame(model), canvas: canvas)
     #expect(panel.scene.hitRegions.contains { $0.id == "glow" && $0.isFocused })
     if let output = env["BUNKER_DEMO_PNG"] {
         let bitmap = NSBitmapImageRep(cgImage: panel.image)
@@ -475,4 +485,43 @@ func readerFindsPhraseAcrossSoftBreaks() {
                                 offset: prefix.count, wrapped: wrapped)
     #expect(Array(matches.lines) == [1, 2, 4, 5])
     #expect(matches.anchor == 4)
+}
+
+@Test @MainActor
+func archiveRendererAndLensDefaults() {
+    #expect(ArchivePage.usesMetal(arguments: [], canvas: false))
+    #expect(!ArchivePage.usesMetal(arguments: ["--swiftui"], canvas: false))
+    #expect(!ArchivePage.usesMetal(arguments: ["--metal-search"], canvas: true))
+    #expect(DisplayEffects().lens == 0)
+    #expect(DisplayEffects(lens: 2).resolved(reduceMotion: false, highContrast: false).lens == 1)
+    #expect(DisplayEffects(lens: 1).resolved(reduceMotion: false, highContrast: true).lens == 0)
+}
+
+@MainActor
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func crtCurvesRailEndsAndRestoresFlatImage() throws {
+    let model = ArchiveModel()
+    let canvas = try ZeroKitCanvasView(frame: CGRect(x: 0, y: 0, width: 890, height: 550))
+    let page = SearchPage(model: model)
+    canvas.controller = page
+    for scale: Float in [1, 2] {
+        func rail(_ strength: Double) throws -> (edge: Int, center: Int) {
+            page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beam: false, lens: strength)), canvas: canvas)
+            let snapshot = try canvas.captureHeadlessSnapshot(scaleOverride: scale, timeOverride: 0)
+            let bitmap = NSBitmapImageRep(cgImage: snapshot.image)
+            let factor = Int(scale)
+            func top(_ x: Int) throws -> Int {
+                try #require((44 * factor ..< 56 * factor).first { y in
+                    (bitmap.colorAt(x: x * factor, y: y)?.greenComponent ?? 0) > 0.45
+                })
+            }
+            return try (top(30), top(445))
+        }
+        let flat = try rail(0)
+        let curved = try rail(1)
+        #expect(curved.edge >= flat.edge + 2 * Int(scale))
+        #expect(curved.center == flat.center)
+        let reset = try rail(0)
+        #expect(reset.edge == flat.edge)
+    }
 }
