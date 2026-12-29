@@ -70,7 +70,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     let firstID = SearchPage.rowID(try #require(model.selected))
     func checkCycle(_ tail: [String]) {
         let order = ["query", "submit", "exact", firstID, "reader"] + tail + ["source", "inspect"]
-            + (tail.isEmpty ? [] : ["close-inspector"]) + ["help", "display", "open", "reload"]
+            + (tail.isEmpty ? [] : ["close-inspector"]) + ["help", "lock", "display", "open", "reload"]
         page.setFocus("query")
         for id in order.dropFirst() + ["query"] {
             key(kVK_Tab)
