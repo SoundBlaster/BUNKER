@@ -445,6 +445,11 @@ final class SearchPage: ZeroKitPageController {
     func isWindowDragRegion(pointPt: CGPoint) -> Bool { pointPt.y < 46 }
 
     func tab(backward: Bool) -> Bool {
+        // The first key after opening the inspector can precede its first rendered frame.
+        if backward, focus == "find", inspector != nil {
+            setFocus("reader")
+            return true
+        }
         guard let scene = canvas?.lastScene else { return false }
         // Offscreen rows have no hit region. Keep the group's slot stable when
         // scrolling hides the previously focused row, including reverse traversal.
