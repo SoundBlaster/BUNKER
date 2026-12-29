@@ -62,7 +62,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     let firstID = SearchPage.rowID(try #require(model.selected))
     func checkCycle(_ tail: [String]) {
         let order = ["query", "submit", "exact", "semantic", "hybrid", "project", "role", "period",
-                     "inspect"] + (tail.isEmpty ? [] : ["close-inspector"]) + [firstID, "source", "reader"] + tail + ["help", "display", "open", "reload"]
+                     "inspect"] + (tail.isEmpty ? [] : ["close-inspector"]) + [firstID, "reader", "source"] + tail + ["help", "display", "open", "reload"]
         page.setFocus("query")
         for id in order.dropFirst() + ["query"] {
             key(kVK_Tab)
@@ -183,6 +183,11 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(model.selected?.title == "Архив 7")
     #expect(moved.hitRegions.contains { $0.id == page.focus && $0.isSelected })
     #expect(page.results.offset > 0)
+    let selectedRow = page.focus
+    key(kVK_Tab)
+    #expect(page.focus == "reader")
+    key(kVK_Tab, .shift)
+    #expect(page.focus == selectedRow)
     key(kVK_Return)
     key(kVK_PageDown)
     #expect(page.reader.offset > 0)
@@ -356,6 +361,10 @@ func metalSearchOpensDemoMatch() async throws {
     #expect(page.focus == SearchPage.rowID(hit))
     let results = try canvas.captureHeadlessSnapshot(scaleOverride: 1).scene
     canvas.installSceneForTesting(results)
+    #expect(page.tab(backward: false))
+    #expect(page.focus == "reader")
+    #expect(page.tab(backward: true))
+    #expect(page.focus == SearchPage.rowID(hit))
     let signal = try #require(results.hitRegions.first { $0.label == "Сигнал входящего письма" })
     canvas.performAccessibilityPress(regionID: signal.id, centerPt: signal.screenCenterPt)
     try await waitForSearch(model)
