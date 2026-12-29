@@ -166,29 +166,43 @@ extension SearchPage {
         func footer() {
             let strip = CGRect(x: 15, y: h - 42, width: w - 30, height: 20)
             ctx.controlTitle("■  CHATGPTDIALOGS", in: strip, x: 15, size: 12, color: mint)
-            ctx.controlTitle(frame.elapsed.map { "\($0) МС" } ?? "ЛОКАЛЬНЫЙ АРХИВ",
-                             in: strip, x: 152, size: 12, color: dim)
-            let hints: String
-            if focus == "find" || focus.hasPrefix("inspect-") || ["following", "quote", "previous", "next"].contains(focus) {
-                hints = "ИНСПЕКТОР   ↑↓ ВЫБОР   ↵ ПЕРЕЙТИ   ⇧⌘C ЦИТАТА   ESC ЗАКРЫТЬ"
-            } else if focus == "reader" {
-                hints = "ТЕКСТ   ↑↓ СТРОКИ   N ФРАГМЕНТ   ⌘I ИНСПЕКТОР   ⇧⌘F В БЕСЕДЕ"
-            } else if filterIDs.contains(focus) {
-                hints = "ФИЛЬТРЫ   ←→ ВЫБОР   ↵ ОТКРЫТЬ   ⌘0 СБРОС   ESC НАЗАД"
-            } else if focus == "query" {
-                hints = "ПОИСК   ↵ СПИСОК   ⌘K ФИЛЬТРЫ   ⌘1–3 РЕЖИМ   ESC ОЧИСТИТЬ"
+            if let status = frame.syncStatus {
+                let tint = status.failed ? gold : mint
+                let limit = right - (status.fraction == nil ? 268 : 484)
+                ctx.controlTitle(status.title, in: strip, x: 152, size: 12, color: tint, limit: limit)
+                if let fraction = status.fraction {
+                    for index in 0..<20 {
+                        let rect = CGRect(x: right - 318 + CGFloat(index * 10), y: strip.minY + 4, width: 7, height: 12)
+                        ctx.addRect(rect, fill: index < Int(fraction * 20) ? mint : rule)
+                    }
+                }
+                ctx.registerHit(HitRegion(id: "sync-status", rectPt: CGRect(x: 152, y: strip.minY,
+                    width: right - 260, height: strip.height), role: .staticText, label: status.title))
             } else {
-                hints = "⌘F ПОИСК   ⌘K ФИЛЬТРЫ   ↑↓ ВЫБОР   ESC НАЗАД"
+                ctx.controlTitle(frame.elapsed.map { "\($0) МС" } ?? "ЛОКАЛЬНЫЙ АРХИВ",
+                                 in: strip, x: 152, size: 12, color: dim)
+                let hints: String
+                if focus == "find" || focus.hasPrefix("inspect-") || ["following", "quote", "previous", "next"].contains(focus) {
+                    hints = "ИНСПЕКТОР   ↑↓ ВЫБОР   ↵ ПЕРЕЙТИ   ⇧⌘C ЦИТАТА   ESC ЗАКРЫТЬ"
+                } else if focus == "reader" {
+                    hints = "ТЕКСТ   ↑↓ СТРОКИ   N ФРАГМЕНТ   ⌘I ИНСПЕКТОР   ⇧⌘F В БЕСЕДЕ"
+                } else if filterIDs.contains(focus) {
+                    hints = "ФИЛЬТРЫ   ←→ ВЫБОР   ↵ ОТКРЫТЬ   ⌘0 СБРОС   ESC НАЗАД"
+                } else if focus == "query" {
+                    hints = "ПОИСК   ↵ СПИСОК   ⌘K ФИЛЬТРЫ   ⌘1–3 РЕЖИМ   ESC ОЧИСТИТЬ"
+                } else {
+                    hints = "⌘F ПОИСК   ⌘K ФИЛЬТРЫ   ↑↓ ВЫБОР   ESC НАЗАД"
+                }
+                let hintWidth = ctx.atlas.measureWidth(text: hints, role: ControlFont.archive.role, sizePt: 12)
+                let parts = hints.components(separatedBy: "   ")
+                let start = right - 104 - hintWidth
+                let badgeWidth = ctx.atlas.measureWidth(text: parts[0], role: ControlFont.archive.role, sizePt: 12)
+                let gap = ctx.atlas.measureWidth(text: "   ", role: ControlFont.archive.role, sizePt: 12)
+                ctx.addRect(CGRect(x: start - 6, y: strip.minY, width: badgeWidth + 12, height: strip.height), fill: mint)
+                ctx.controlTitle(parts[0], in: strip, x: start, size: 12, color: base)
+                ctx.controlTitle(String(hints.dropFirst(parts[0].count + 3)), in: strip,
+                                 x: start + badgeWidth + gap, size: 12, color: dim)
             }
-            let hintWidth = ctx.atlas.measureWidth(text: hints, role: ControlFont.archive.role, sizePt: 12)
-            let parts = hints.components(separatedBy: "   ")
-            let start = right - 104 - hintWidth
-            let badgeWidth = ctx.atlas.measureWidth(text: parts[0], role: ControlFont.archive.role, sizePt: 12)
-            let gap = ctx.atlas.measureWidth(text: "   ", role: ControlFont.archive.role, sizePt: 12)
-            ctx.addRect(CGRect(x: start - 6, y: strip.minY, width: badgeWidth + 12, height: strip.height), fill: mint)
-            ctx.controlTitle(parts[0], in: strip, x: start, size: 12, color: base)
-            ctx.controlTitle(String(hints.dropFirst(parts[0].count + 3)), in: strip,
-                             x: start + badgeWidth + gap, size: 12, color: dim)
             let help = CGRect(x: right - 96, y: h - 47, width: 96, height: 30)
             ctx.controlTitle("⌘/ СПРАВКА", in: help, x: right - 84, size: 12, color: blue)
             ctx.registerHit(HitRegion(id: "help", rectPt: help, role: .button, label: "Справка ⌘/",

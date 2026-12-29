@@ -55,6 +55,14 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
                              modifiers: flags, isRepeat: false)
         #expect(page.handleKeyDown(event))
     }
+    var syncs = 0
+    var reloads = 0
+    page.synchronize = { syncs += 1 }
+    page.reload = { reloads += 1 }
+    key(kVK_ANSI_R, [.shift, .command])
+    #expect(syncs == 1 && reloads == 0)
+    key(kVK_ANSI_R, .command)
+    #expect(syncs == 1 && reloads == 1)
     let initial = try render()
     #expect(initial.hitRegions.contains { $0.id == "query" && $0.role == .searchField })
     #expect(initial.hitRegions.contains { $0.id == "reader" })
@@ -347,6 +355,10 @@ func metalSearchOpensDemoMatch() async throws {
         try data.write(to: URL(filePath: output + "." + name + ".png"))
     }
     try capture("recent")
+    var syncing = SearchFrame(model)
+    syncing.syncStatus = .init(title: "ДИАЛОГИ  12 / 20", fraction: 0.6)
+    page.update(syncing, canvas: canvas)
+    try capture("sync")
     page.update(SearchFrame(model, effects: .init(lens: 1)), canvas: canvas)
     try capture("lens")
     page.update(SearchFrame(model), canvas: canvas)

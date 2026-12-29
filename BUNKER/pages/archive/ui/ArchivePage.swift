@@ -29,12 +29,13 @@ struct ArchivePage: View {
         guard model.selected != nil else { return .empty }
         return model.readError == nil ? .ready : .resultsOnly
     }
+    @AppStorage("syncCheckout") private var syncCheckout = ""
     @AppStorage("archiveDirectory") private var saved = ""
 
     var body: some View {
         Group {
             if Self.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas) {
-                MetalSearch(model: model, choose: choose, reload: reload)
+                MetalSearch(model: model, choose: choose, reload: reload, synchronize: synchronize)
                     .ignoresSafeArea(.container, edges: .top)
             } else {
                 console
@@ -252,13 +253,17 @@ struct ArchivePage: View {
                 Text("ChatGPTDialogs").terminalLabel().foregroundStyle(Panel.mint)
             }
             Group {
-                if model.searching { Text("Поиск…").foregroundStyle(Panel.amber) }
+                if let status = model.syncStatus {
+                    Text(status.title).lineLimit(1).foregroundStyle(status.failed ? Panel.amber : Panel.mint)
+                } else if model.searching { Text("Поиск…").foregroundStyle(Panel.amber) }
                 else if let elapsed = model.elapsed { Text("\(elapsed) мс") }
                 else if model.inventory != nil { Text("Локальный архив") }
             }
             .terminalLabel()
             Spacer()
-            if model.inventory != nil {
+            if let fraction = model.syncStatus?.fraction {
+                ProgressView(value: fraction).progressViewStyle(.linear).tint(Panel.mint).frame(width: 160)
+            } else if model.inventory != nil && model.syncStatus == nil {
                 Text(navigation.pane.label)
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
                     .foregroundStyle(Panel.base).padding(.horizontal, 7).padding(.vertical, 2)
@@ -291,6 +296,42 @@ struct ArchivePage: View {
         if let query = argument("--query") { model.request.query = query }
         let path = argument("--dialogs") ?? saved
         if !path.isEmpty { model.open(URL(filePath: path, directoryHint: .isDirectory)) }
+    }
+
+    private func synchronize() {
+        guard !model.syncing else { return }
+        guard model.inventory != nil else {
+            model.reportSync(.init(title: "СНАЧАЛА ОТКРОЙТЕ АРХИВ · ⌘O", failed: true))
+            return
+        }
+        guard !ProcessInfo.processInfo.arguments.contains("--temporary") else {
+            model.reportSync(.init(title: "В ДЕМО СИНХРОНИЗАЦИЯ ОТКЛЮЧЕНА", failed: true))
+            return
+        }
+        func valid(_ url: URL) -> Bool {
+            ["Makefile", "scripts/cloud_backup.py"].allSatisfy {
+                FileManager.default.isReadableFile(atPath: url.appending(path: $0).path)
+            }
+        }
+        // Never run a Makefile discovered in a user-opened archive.
+        if !syncCheckout.isEmpty, valid(URL(filePath: syncCheckout)) {
+            model.synchronize(checkout: URL(filePath: syncCheckout))
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser
+            .appending(path: "Development/GitHub/ChatGPTDialogs")
+        panel.message = "Выберите доверенную папку исходников ChatGPTDialogs. BUNKER запомнит её и будет запускать в ней make sync-ui для обновления открытого архива."
+        panel.prompt = "Доверять и обновить"
+        guard panel.runModal() == .OK, let checkout = panel.url else { return }
+        guard valid(checkout) else {
+            model.reportSync(.init(title: "НУЖНА ПАПКА ИСХОДНИКОВ CHATGPTDIALOGS", failed: true))
+            return
+        }
+        syncCheckout = checkout.path
+        model.synchronize(checkout: checkout)
     }
 
     private func reload() {
@@ -383,6 +424,14 @@ private extension ArchivePage {
     }
 
     func handleKey(_ event: NSEvent) -> Bool {
+        if Int(event.keyCode) == kVK_ANSI_R,
+           event.modifierFlags.intersection([.command, .shift, .control, .option]) == [.command, .shift] {
+            if !navigation.help && !event.isARepeat {
+                if opened != nil { closeMenu() }
+                synchronize()
+            }
+            return true
+        }
         if let opened {
             let code = Int(event.keyCode)
             if event.modifierFlags.contains(.command) {

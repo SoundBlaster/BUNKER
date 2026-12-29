@@ -11,6 +11,7 @@ struct MetalSearch: View {
     let model: ArchiveModel
     let choose: () -> Void
     let reload: () -> Void
+    let synchronize: () -> Void
 
     @Environment(\.displayEffects) private var effects
 
@@ -22,6 +23,7 @@ struct MetalSearch: View {
         SiloInteractiveSurface(makePage: { SearchPage(model: model) }) { page, canvas in
             page.choose = choose
             page.reload = reload
+            page.synchronize = synchronize
             page.update(state, canvas: canvas)
         }
     }
@@ -76,6 +78,7 @@ struct SearchFrame {
     let selected: Hit?
     let query: String
     let term: String
+    var syncStatus: ArchiveSync.Status?
     let elapsed: Int?
     let projects: Int
     let count: Int?
@@ -115,6 +118,7 @@ struct SearchFrame {
         pending = model.loading || model.searching || model.request != model.displayed && model.inventory != nil
         hits = pending ? [] : model.hits
         selected = pending ? nil : model.selected
+        syncStatus = model.syncStatus
         elapsed = model.elapsed
         projects = model.inventory?.projects.count ?? 0
         count = model.inventory?.recent.count
@@ -147,6 +151,7 @@ final class SearchPage: ZeroKitPageController {
     weak var canvas: ZeroKitCanvasView?
     var choose: () -> Void = {}
     var reload: () -> Void = {}
+    var synchronize: () -> Void = {}
     let field = ZeroKitTextFieldController(regionID: "query", placeholder: "ПОИСК ПО НАЗВАНИЯМ И СООБЩЕНИЯМ",
                                           fontSizePt: 17, fontRole: ControlFont.archive.role, maxLength: 256)
     let filters = MetalFilters()
@@ -578,7 +583,9 @@ final class SearchPage: ZeroKitPageController {
             case kVK_ANSI_C: return copyReadOnlySelection()
             case kVK_ANSI_F: submitted = nil; setFocus("query"); field.beginEditing(selectAll: true)
             case kVK_ANSI_O: choose()
-            case kVK_ANSI_R: reload()
+            case kVK_ANSI_R where event.modifiers == [.command, .shift]:
+                if !event.isRepeat { synchronize() }
+            case kVK_ANSI_R where event.modifiers == .command: reload()
             default: return false
             }
             return true

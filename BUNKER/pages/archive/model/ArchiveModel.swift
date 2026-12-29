@@ -27,9 +27,40 @@ final class ArchiveModel {
     @ObservationIgnored private var readTask: Task<Void, Never>?
     @ObservationIgnored private var openTask: Task<Void, Never>?
 
+    private(set) var syncing = false
+    private(set) var syncStatus: ArchiveSync.Status?
+    @ObservationIgnored private var clearStatus: Task<Void, Never>?
+
+    func reportSync(_ status: ArchiveSync.Status) {
+        clearStatus?.cancel()
+        syncStatus = status
+        if !syncing {
+            clearStatus = Task {
+                try? await Task.sleep(for: .seconds(status.failed ? 12 : 6))
+                if !Task.isCancelled { syncStatus = nil }
+            }
+        }
+    }
+
+    func synchronize(checkout: URL) {
+        guard !syncing, let folder, inventory != nil else { return }
+        syncing = true
+        reportSync(.init(title: "СИНХРОНИЗАЦИЯ С CHATGPT…"))
+        Task {
+            let result = await ArchiveSync.run(checkout: checkout, folder: folder) { status in
+                self.reportSync(status)
+            }
+            syncing = false
+            reportSync(result)
+            if !result.failed && self.folder == folder {
+                open(folder, preserving: selected?.id)
+            }
+        }
+    }
+
     var folder: URL? { archive?.folder }
 
-    func open(_ url: URL) {
+    func open(_ url: URL, preserving selection: UUID? = nil) {
         openTask?.cancel()
         searchTask?.cancel()
         let last = engine
@@ -53,7 +84,7 @@ final class ArchiveModel {
                 engine = SearchEngine(folder: source.folder)
                 if let project = request.project, !contents.projects.contains(project) { request.project = nil }
                 loading = false
-                search()
+                search(preserving: selection)
             } catch {
                 guard !Task.isCancelled else { return }
                 loading = false
@@ -62,7 +93,7 @@ final class ArchiveModel {
         }
     }
 
-    func search(debounce: Bool = false) {
+    func search(debounce: Bool = false, preserving selection: UUID? = nil) {
         guard let inventory, let engine else { return }
         searchTask?.cancel()
         let criteria = request
@@ -81,7 +112,7 @@ final class ArchiveModel {
                 }
                 return true
             }
-            finish(recent, for: criteria)
+            finish(recent, for: criteria, preserving: selection)
             return
         }
 
@@ -95,7 +126,7 @@ final class ArchiveModel {
                 try Task.checkCancellation()
                 let duration = start.duration(to: .now).components
                 elapsed = Int(duration.seconds * 1000 + duration.attoseconds / 1_000_000_000_000_000)
-                finish(result, for: criteria)
+                finish(result, for: criteria, preserving: selection)
             } catch {
                 guard !Task.isCancelled else { return }
                 finish([], for: criteria)
@@ -148,11 +179,11 @@ final class ArchiveModel {
         date.ISO8601Format(.iso8601.year().month().day().dateSeparator(.dash))
     }
 
-    private func finish(_ results: [Hit], for criteria: Request) {
+    private func finish(_ results: [Hit], for criteria: Request, preserving selection: UUID? = nil) {
         searching = false
         displayed = criteria
         hits = results
-        select(results.first)
+        select(selection.flatMap { id in results.first { $0.id == id } } ?? results.first)
     }
 
     private static func explain(_ error: Error) -> String {
