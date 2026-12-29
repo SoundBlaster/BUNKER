@@ -271,7 +271,7 @@ struct ArchivePage: View {
                 .lineLimit(1)
                 .terminalLabel()
             }
-            Button { navigation.help = true } label: { Text("⌘/ Клавиши").terminalLabel() }
+            Button { navigation.help = true } label: { Text("⌘/ Справка").terminalLabel() }
                 .buttonStyle(.plain)
                 .foregroundStyle(Panel.blue)
                 .accessibilityIdentifier("shortcuts")

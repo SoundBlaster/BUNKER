@@ -190,8 +190,8 @@ extension SearchPage {
             ctx.controlTitle(String(hints.dropFirst(parts[0].count + 3)), in: strip,
                              x: start + badgeWidth + gap, size: 12, color: dim)
             let help = CGRect(x: right - 96, y: h - 47, width: 96, height: 30)
-            ctx.controlTitle("⌘/ КЛАВИШИ", in: help, x: right - 84, size: 12, color: blue)
-            ctx.registerHit(HitRegion(id: "help", rectPt: help, role: .button, label: "Клавиатура ⌘/",
+            ctx.controlTitle("⌘/ СПРАВКА", in: help, x: right - 84, size: 12, color: blue)
+            ctx.registerHit(HitRegion(id: "help", rectPt: help, role: .button, label: "Справка ⌘/",
                                       isFocused: focus == "help", suppressDefaultFocusRing: true))
             if focus == "help" { ctx.addRect(help, fill: .zero, border: gold, borderWidthPt: 1) }
             if returnFocus != nil {
