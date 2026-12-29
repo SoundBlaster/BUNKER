@@ -138,3 +138,17 @@ import Testing
     #expect(model.selected?.id == last.id)
     #expect(try String(contentsOf: checkout.appending(path: "calls"), encoding: .utf8) == "ran\n")
 }
+
+@Test func syncCountersSeparateTransfersFromIndexReuse() {
+    var report = ArchiveSync.Report()
+    #expect(report.consume(#"sync-v1 {"phase":"catalog","total":967}"#)?.fraction == nil)
+    #expect(report.consume(#"sync-v1 {"phase":"compare","checked":50,"total":100}"#)?.fraction == 0.5)
+    #expect(report.consume(#"sync-v1 {"phase":"download","saved":3,"failed":0,"total":7}"#)?.title.contains("3 / 7") == true)
+    #expect(report.consume(#"sync-v1 {"phase":"index","updated":2,"reused":48,"total":100}"#)?.fraction == 0.5)
+    #expect(report.consume(#"sync-v1 {"phase":"index","updated":2,"reused":99,"total":100}"#) == nil)
+    _ = report.consume(#"sync-v1 {"phase":"index","updated":2,"reused":98,"total":100}"#)
+    _ = report.consume(#"sync-v1 {"phase":"rag","fragments":12}"#)
+    _ = report.consume(#"sync-v1 {"phase":"done"}"#)
+    let title = report.result(exit: 0).title
+    #expect(title.contains("ДИАЛОГОВ 3") && title.contains("2 ОБНОВЛЕНО") && title.contains("98 БЕЗ ИЗМЕНЕНИЙ"))
+}
