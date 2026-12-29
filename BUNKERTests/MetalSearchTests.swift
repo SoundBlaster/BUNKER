@@ -737,3 +737,52 @@ func displayScaleUsesRenderedOriginAndRefreshesDisabledRows() throws {
         #expect(!row.isEnabled && !row.isInteractive)
     }
 }
+
+@MainActor
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func scaleLinesFollowTextSettingsAndLeaveEmptySegmentsSmooth() throws {
+    let model = ArchiveModel()
+    let canvas = try ZeroKitCanvasView(frame: CGRect(x: 0, y: 0, width: 1140, height: 764))
+    let page = SearchPage(model: model)
+    canvas.controller = page
+    for panel in [false, true] {
+        if panel { page.toggleDisplay() }
+        for scale in [1, 2] {
+            func sample(_ lines: Double, contrast: Bool = false) throws -> (lit: [CGFloat], empty: [CGFloat]) {
+                var frame = SearchFrame(model, effects: .init(glow: 0, lines: lines, beamBrightness: 0.5),
+                                        highContrast: contrast)
+                frame.syncing = !panel
+                if !panel { frame.syncStatus = .init(title: "SYNC", fraction: 0.5) }
+                page.update(frame, canvas: canvas)
+                page.beamStart = nil
+                let shot = try canvas.captureHeadlessSnapshot(scaleOverride: Float(scale), timeOverride: 0)
+                let image = NSBitmapImageRep(cgImage: shot.image)
+                let x: Int, y: Int
+                if panel {
+                    let row = try #require(shot.scene.hitRegions.first { $0.id == "beam" })
+                    x = Int(row.rectPt.minX) + 155
+                    y = Int(row.rectPt.minY) + 15
+                } else {
+                    x = Int(canvas.bounds.width) - 330
+                    y = Int(canvas.bounds.height) - 37
+                }
+                func column(_ point: Int) throws -> [CGFloat] {
+                    try (0..<(10 * scale)).map { offset in
+                        try #require(image.colorAt(x: point * scale, y: y * scale + offset)).greenComponent
+                    }
+                }
+                return try (column(x), column(x + 150))
+            }
+            let off = try sample(0)
+            let normal = try sample(0.7)
+            let full = try sample(1)
+            let accessible = try sample(1, contrast: true)
+            #expect(Set(off.lit).count == 1)
+            #expect(off.lit == accessible.lit)
+            #expect(normal.empty == off.empty && full.empty == off.empty)
+            #expect(normal.lit.min()! < off.lit.min()!)
+            #expect(full.lit.min()! < normal.lit.min()!)
+            #expect(full.lit.max() == off.lit.max())
+        }
+    }
+}
