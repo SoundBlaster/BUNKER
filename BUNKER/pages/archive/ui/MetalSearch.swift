@@ -177,8 +177,7 @@ final class SearchPage: ZeroKitPageController {
     let field = ZeroKitTextFieldController(regionID: "query", placeholder: "ПОИСК ПО НАЗВАНИЯМ И СООБЩЕНИЯМ",
                                           fontSizePt: 17, fontRole: ControlFont.archive.role, maxLength: 256)
     let filters = MetalFilters()
-    let finish = SiloInteractiveEffects()
-    let lens = CRTLens()
+    let finish = MetalFinish()
     var beamStart: CFTimeInterval?
     var tracePanel = false
     var activityStart: CFTimeInterval?
@@ -251,14 +250,7 @@ final class SearchPage: ZeroKitPageController {
 
     func update(_ next: SearchFrame, canvas: ZeroKitCanvasView) {
         let initial = self.canvas == nil
-        if self.canvas !== canvas {
-            finish.install(on: canvas)
-            lens.install(on: canvas)
-        }
-        lens.strength = next.effects.lens
-        // Full-frame bloom also affects body text and filled areas. Match the softer per-label treatment.
-        finish.glow = next.effects.glow * 0.19
-        finish.lines = next.effects.lines * 0.65
+        finish.update(next.effects, on: canvas)
         if !next.effects.beam { beamStart = nil }
         // Sync can continue while a separate conversation read starts or stops.
         if initial || next.needsSyncOrbit != frame.needsSyncOrbit {
@@ -717,7 +709,7 @@ final class SearchPage: ZeroKitPageController {
         if phase == .began || phase == .mayBegin || !isPrecise {
             if let raw = canvas?.pointerPt {
                 // ZeroKit sets pointerPt from the unmodified scroll event.
-                let point = lens.scenePoint(raw, size: viewportPt)
+                let point = finish.lens.scenePoint(raw, size: viewportPt)
                 scrolling = inspectorRect.contains(point) ? "find" : textRect.contains(point) ? "reader" : "list"
             } else { scrolling = focus }
         }

@@ -151,7 +151,7 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(page.focus == "query")
     page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beamBrightness: 0)), canvas: canvas)
     page.setFocus("submit")
-    #expect(page.beamStart == nil && page.finish.lines == 0 && page.finish.glow == 0)
+    #expect(page.beamStart == nil && page.finish.phosphor.lines == 0 && page.finish.phosphor.glow == 0)
     page.setFocus("query")
     _ = try render()
     key(kVK_ANSI_I, .command)
@@ -602,7 +602,7 @@ func crtCurvesRailEndsAndRestoresFlatImage() throws {
         let half = try rail(0.5)
         let curved = try rail(1)
         #expect(half.edge > flat.edge && half.edge < curved.edge)
-        let sample = page.lens.scenePoint(CGPoint(x: 30, y: CGFloat(curved.edge) / CGFloat(scale)), size: canvas.bounds.size)
+        let sample = page.finish.lens.scenePoint(CGPoint(x: 30, y: CGFloat(curved.edge) / CGFloat(scale)), size: canvas.bounds.size)
         #expect(abs(sample.y * CGFloat(scale) - CGFloat(flat.edge)) <= 1)
         #expect(curved.edge >= flat.edge + 2 * Int(scale))
         #expect(curved.center == flat.center)
@@ -680,7 +680,7 @@ func crtMapsMouseBeforeZeroKitHitTesting() throws {
         let event = try #require(NSEvent.mouseEvent(with: type, location: canvas.convert(point, to: nil),
             modifierFlags: .shift, timestamp: 1, windowNumber: window.windowNumber, context: nil,
             eventNumber: 1, clickCount: 2, pressure: 0))
-        let mapped = page.lens.mappedEvent(event, canvas: canvas)
+        let mapped = page.finish.lens.mappedEvent(event, canvas: canvas)
         let result = canvas.convert(mapped.locationInWindow, from: nil)
         #expect(abs(result.x - point.x - debug20 * size.width * x * y * y) < 0.01)
         #expect(abs(result.y - point.y - debug20 * size.height * y * x * x) < 0.01)
@@ -690,17 +690,17 @@ func crtMapsMouseBeforeZeroKitHitTesting() throws {
         if type == .leftMouseDown { #expect(mapped.clickCount == 2) }
     }
     page.update(SearchFrame(model), canvas: canvas)
-    #expect(page.lens.scenePoint(point, size: size) == point)
+    #expect(page.finish.lens.scenePoint(point, size: size) == point)
 }
 
 @MainActor @Test func beamKeepsStrokeTintAcrossBrightnessLevels() {
     for tint in [SIMD4<Float>(0.4, 0.79, 0.65, 1), SIMD4<Float>(1, 0.84, 0.5, 1)] {
-        let head = SearchPage.beamInk(tint, distance: 0, brightness: 1)
-        let dim = SearchPage.beamInk(tint, distance: 0, brightness: 0.25)
+        let head = MetalBeam.ink(tint, distance: 0, brightness: 1)
+        let dim = MetalBeam.ink(tint, distance: 0, brightness: 0.25)
         #expect(dim == SIMD4(head.x, head.y, head.z, 0.25))
         #expect((head.x > head.y) == (tint.x > tint.y))
         #expect(head.y > head.z)
-        let tail = SearchPage.beamInk(tint, distance: 0.75, brightness: 1)
+        let tail = MetalBeam.ink(tint, distance: 0.75, brightness: 1)
         #expect(tail.w == 0.25 && tail.z < head.z)
     }
 }

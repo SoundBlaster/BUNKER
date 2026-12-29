@@ -34,10 +34,15 @@ struct ArchivePage: View {
     @AppStorage("archiveDirectory") private var saved = ""
 
     var body: some View {
+        let metal = Self.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas)
         Group {
             if lock.phase != .open {
-                LockPanel(lock: lock)
-            } else if Self.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas) {
+                if metal {
+                    MetalLock(lock: lock).ignoresSafeArea(.container, edges: .top)
+                } else {
+                    LockPanel(lock: lock)
+                }
+            } else if metal {
                 MetalSearch(model: model, choose: choose, reload: reload, synchronize: synchronize, lockArchive: lock.lock)
                     .ignoresSafeArea(.container, edges: .top)
             } else {
@@ -45,6 +50,12 @@ struct ArchivePage: View {
             }
         }
             .environment(\.displayEffects, preferences.current)
+            .task(id: lock.retrySeconds > 0) {
+                while lock.retrySeconds > 0 {
+                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                    lock.refreshRetry()
+                }
+            }
             .onAppear { if lock.phase == .open { start() } }
             .onChange(of: lock.phase) { if lock.phase == .open { start() } }
             .onChange(of: model.transcript?.conversationId) {
