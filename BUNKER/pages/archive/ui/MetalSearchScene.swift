@@ -170,8 +170,14 @@ extension SearchPage {
             ctx.controlTitle("■  CHATGPTDIALOGS", in: strip, x: 15, size: 12, color: mint)
             if let status = frame.syncStatus {
                 let tint = status.failed ? gold : mint
-                let limit = right - (status.fraction == nil ? 268 : 484)
-                ctx.controlTitle(status.title, in: strip, x: 152, size: 12, color: tint, limit: limit)
+                let inset: CGFloat = syncOrbitStart == nil ? 0 : 24
+                if let syncOrbitStart {
+                    let orbit = CGRect(x: 152, y: strip.midY - 8, width: 16, height: 16)
+                    ctx.addRect(orbit, fill: .zero, border: rule, borderWidthPt: 1)
+                    trace(ctx, orbit, tint: tint, orbitStart: syncOrbitStart)
+                }
+                let limit = right - (status.fraction == nil ? 268 : 484) - inset
+                ctx.controlTitle(status.title, in: strip, x: 152 + inset, size: 12, color: tint, limit: limit)
                 if let fraction = status.fraction {
                     for index in 0..<20 {
                         let rect = CGRect(x: right - 318 + CGFloat(index * 10), y: strip.minY + 4, width: 7, height: 12)
@@ -392,7 +398,7 @@ extension SearchPage {
                 if frame.waiting {
                     let orbit = CGRect(x: x, y: 222, width: 16, height: 16)
                     ctx.addRect(orbit, fill: .zero, border: mint, borderWidthPt: 1)
-                    trace(ctx, orbit, tint: mint, looping: true)
+                    trace(ctx, orbit, tint: mint, orbitStart: activityStart)
                 }
                 ctx.drawWrappedText(status, xPt: Float(x + inset), yPt: 222, maxWidthPt: Float(width - inset), role: .mono,
                                 sizePt: 15, maxLines: 5, color: frame.error == nil ? dim : gold)
@@ -524,7 +530,7 @@ extension SearchPage {
         if case .pending = notice {
             let orbit = CGRect(x: area.midX - 8, y: top - 29, width: 16, height: 16)
             ctx.addRect(orbit, fill: .zero, border: mint, borderWidthPt: 1)
-            trace(ctx, orbit, tint: mint, looping: true)
+            trace(ctx, orbit, tint: mint, orbitStart: activityStart)
         }
         for (i, line) in lines.enumerated() {
             centered(line.text, at: top + 35 + CGFloat(i * 21), size: 14, role: .mono, color: dim)
@@ -690,8 +696,9 @@ extension SearchPage {
     }
 
     /// Draw a continuous moving head and a fading tail along the perimeter in points.
-    private func trace(_ ctx: RenderContext, _ box: CGRect, tint: Ink, stripe: CGRect? = nil, looping: Bool = false) {
-        guard frame.effects.beam, let start = looping ? activityStart : beamStart else { return }
+    private func trace(_ ctx: RenderContext, _ box: CGRect, tint: Ink, stripe: CGRect? = nil, orbitStart: CFTimeInterval? = nil) {
+        guard frame.effects.beam, let start = orbitStart ?? beamStart else { return }
+        let looping = orbitStart != nil
         let elapsed = CACurrentMediaTime() - start
         let duration = looping ? ActivityBeam.period : stripe == nil ? 0.4 : 0.19
         guard looping || elapsed < duration else { return }
