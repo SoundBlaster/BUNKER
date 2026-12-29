@@ -4,11 +4,19 @@ import ZeroKitCore
 import ZeroKitMac
 
 /// Final pass on the archive surface. Keep the native input and accessibility
-/// coordinate space within one point even at maximum curvature.
+/// coordinate space within one point in production. Debug can exaggerate the warp.
 @MainActor
 final class CRTLens {
-    var strength = 0.0 {
-        didSet { if strength == 0 { scratch = nil } }
+    private var strength = 0.0
+    private var extraCurve = 0.0
+    private var active: Bool { strength > 0 || extraCurve > 0 }
+
+    func configure(_ effects: DisplayEffects) {
+        strength = effects.lens
+        #if DEBUG
+        extraCurve = effects.debugCurve
+        #endif
+        if !active { scratch = nil }
     }
     private var pipeline: MTLComputePipelineState?
     private var scratch: MTLTexture?
@@ -19,7 +27,7 @@ final class CRTLens {
         let phosphor = hooks.overlay
         hooks.overlay = { [weak self] pass in
             let count = phosphor?(pass) ?? 0
-            guard let self, self.strength > 0 else { return count }
+            guard let self, self.active else { return count }
             return count + self.encode(pass)
         }
         canvas.renderHooks = hooks
@@ -55,7 +63,7 @@ final class CRTLens {
         encoder.setComputePipelineState(pipeline)
         encoder.setTexture(target, index: 0)
         encoder.setTexture(scratch, index: 1)
-        var params = SIMD2<Float>(pass.scale, Float(strength))
+        var params = SIMD4<Float>(pass.scale, Float(strength), Float(extraCurve), 0)
         encoder.setBytes(&params, length: MemoryLayout.size(ofValue: params), index: 0)
         let size = MTLSize(width: w, height: h, depth: 1)
         encoder.dispatchThreadgroups(MTLSize(width: (w + 15) / 16, height: (h + 7) / 8, depth: 1),
@@ -70,12 +78,18 @@ final class CRTLens {
 
     // Pixel-space sampling keeps the center sharp and avoids bucket padding.
     // Only the two non-interactive rails get extra bow, inside their gutters.
+    #if DEBUG
+    // Maximum displacement at the corner is 4% of each viewport dimension.
+    private static let debugWarp = "delta += 0.04 * params.z * size * q * r.yx;"
+    #else
+    private static let debugWarp = ""
+    #endif
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
     kernel void crtLens(texture2d<float, access::sample> src [[texture(0)]],
                         texture2d<float, access::write> dst [[texture(1)]],
-                        constant float2 &params [[buffer(0)]],
+                        constant float4 &params [[buffer(0)]],
                         uint2 id [[thread_position_in_grid]]) {
         if (id.x >= dst.get_width() || id.y >= dst.get_height()) return;
         float2 size = float2(dst.get_width(), dst.get_height());
@@ -88,7 +102,9 @@ final class CRTLens {
         float upperRail = 1.0 - smoothstep(4.0, 12.0, abs(top - 49.5));
         float lowerRail = 1.0 - smoothstep(2.5, 5.5, abs(bottom - 11.5));
         offset.y += r.x * (1.6 * lowerRail - 3.0 * upperRail);
-        float2 sampleAt = clamp(p + offset * params.x * params.y, float2(0.5), size - 0.5);
+        float2 delta = offset * params.x * params.y;
+        \(debugWarp)
+        float2 sampleAt = clamp(p + delta, float2(0.5), size - 0.5);
         constexpr sampler s(coord::pixel, filter::linear, address::clamp_to_edge);
         float4 color = src.sample(s, sampleAt);
         color.rgb *= 1.0 - 0.12 * params.y * r.x * r.y;

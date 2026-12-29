@@ -225,7 +225,7 @@ final class SearchPage: ZeroKitPageController {
             finish.install(on: canvas)
             lens.install(on: canvas)
         }
-        lens.strength = next.effects.lens
+        lens.configure(next.effects)
         // Full-frame bloom also affects body text and filled areas. Match the softer per-label treatment.
         finish.glow = next.effects.glow * 0.19
         finish.lines = next.effects.lines * 0.65
@@ -708,6 +708,9 @@ extension SearchPage {
             if !values.beam { beamStart = CACurrentMediaTime() }
         case "defaults":
             let defaults = DisplayEffects()
+            #if DEBUG
+            if frame.allows("lens") { saveEffect("debug.crtCurve", 0.0) }
+            #endif
             saveEffect("display.glow", defaults.glow)
             if frame.allows("lens") { saveEffect("display.lens", defaults.lens) }
             if frame.allows("lines") { saveEffect("display.lines", defaults.lines) }

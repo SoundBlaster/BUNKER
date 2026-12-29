@@ -341,6 +341,10 @@ func metalSearchOpensDemoMatch() async throws {
     try capture("recent")
     page.update(SearchFrame(model, effects: .init(lens: 1)), canvas: canvas)
     try capture("lens")
+    #if DEBUG
+    page.update(SearchFrame(model, effects: .init(debugCurve: 1)), canvas: canvas)
+    try capture("debug-curve")
+    #endif
     page.update(SearchFrame(model), canvas: canvas)
     let initial = try canvas.captureHeadlessSnapshot(scaleOverride: 1)
     canvas.installSceneForTesting(initial.scene)
@@ -506,22 +510,35 @@ func crtCurvesRailEndsAndRestoresFlatImage() throws {
     let page = SearchPage(model: model)
     canvas.controller = page
     for scale: Float in [1, 2] {
-        func rail(_ strength: Double) throws -> (edge: Int, center: Int) {
-            page.update(SearchFrame(model, effects: .init(glow: 0, lines: 0, beam: false, lens: strength)), canvas: canvas)
+        func rail(_ strength: Double, extra: Double = 0) throws -> (edge: Int, center: Int) {
+            var effects = DisplayEffects(glow: 0, lines: 0, beam: false, lens: strength)
+            #if DEBUG
+            effects.debugCurve = extra
+            #endif
+            page.update(SearchFrame(model, effects: effects), canvas: canvas)
             let snapshot = try canvas.captureHeadlessSnapshot(scaleOverride: scale, timeOverride: 0)
             let bitmap = NSBitmapImageRep(cgImage: snapshot.image)
             let factor = Int(scale)
             func top(_ x: Int) throws -> Int {
-                try #require((44 * factor ..< 56 * factor).first { y in
+                try #require((44 * factor ..< 75 * factor).first { y in
                     (bitmap.colorAt(x: x * factor, y: y)?.greenComponent ?? 0) > 0.45
                 })
             }
-            return try (top(30), top(445))
+            return try (top(55), top(445))
         }
         let flat = try rail(0)
         let curved = try rail(1)
         #expect(curved.edge >= flat.edge + 2 * Int(scale))
         #expect(curved.center == flat.center)
+        #if DEBUG
+        let half = try rail(0, extra: 0.5)
+        let full = try rail(0, extra: 1)
+        #expect(half.edge > curved.edge)
+        #expect(full.edge >= flat.edge + 10 * Int(scale))
+        #expect(full.edge > half.edge)
+        #expect(full.center == flat.center)
+        #expect(DisplayEffects(debugCurve: 1).resolved(reduceMotion: false, highContrast: true).debugCurve == 0)
+        #endif
         let reset = try rail(0)
         #expect(reset.edge == flat.edge)
     }

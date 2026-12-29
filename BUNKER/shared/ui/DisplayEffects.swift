@@ -5,6 +5,9 @@ struct DisplayEffects: Equatable {
     var lines = 0.7
     var beam = true
     var lens = 0.0
+    #if DEBUG
+    var debugCurve = 0.0
+    #endif
 
     func level(_ id: String) -> Double {
         switch id {
@@ -15,8 +18,12 @@ struct DisplayEffects: Equatable {
     }
 
     func resolved(reduceMotion: Bool, highContrast: Bool) -> Self {
-        Self(glow: min(1, max(0, glow)), lines: highContrast ? 0 : min(1, max(0, lines)),
+        var result = Self(glow: min(1, max(0, glow)), lines: highContrast ? 0 : min(1, max(0, lines)),
              beam: beam && !reduceMotion, lens: highContrast ? 0 : min(1, max(0, lens)))
+        #if DEBUG
+        result.debugCurve = highContrast ? 0 : min(1, max(0, debugCurve))
+        #endif
+        return result
     }
 }
 
@@ -28,13 +35,19 @@ struct DisplayPreferences: DynamicProperty {
     @AppStorage("display.glow") var glow = DisplayEffects().glow
     @AppStorage("display.lines") var lines = DisplayEffects().lines
     @AppStorage("display.lens") var lens = DisplayEffects().lens
+    #if DEBUG
+    @AppStorage("debug.crtCurve") var debugCurve = 0.0
+    #endif
     @AppStorage("display.beam") var beam = DisplayEffects().beam
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.colorSchemeContrast) var contrast
 
     var current: DisplayEffects {
-        DisplayEffects(glow: glow, lines: lines, beam: beam, lens: lens)
-            .resolved(reduceMotion: reduceMotion, highContrast: contrast == .increased)
+        var effects = DisplayEffects(glow: glow, lines: lines, beam: beam, lens: lens)
+        #if DEBUG
+        effects.debugCurve = debugCurve
+        #endif
+        return effects.resolved(reduceMotion: reduceMotion, highContrast: contrast == .increased)
     }
 }
 

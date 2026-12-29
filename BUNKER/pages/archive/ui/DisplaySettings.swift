@@ -15,6 +15,9 @@ struct DisplaySettings: View {
                     preferences.glow = defaults.glow
                     preferences.lens = defaults.lens
                     preferences.beam = defaults.beam
+                    #if DEBUG
+                    if preferences.contrast != .increased { preferences.debugCurve = 0 }
+                    #endif
                     preview += 1
                 }.buttonStyle(.plain).foregroundStyle(Panel.mint)
             }
@@ -37,6 +40,12 @@ struct DisplaySettings: View {
             if ArchivePage.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas) {
                 level("CRT-линза", preferences.$lens)
                     .disabled(preferences.contrast == .increased)
+                #if DEBUG
+                level("DEBUG · Изгиб", preferences.$debugCurve)
+                    .disabled(preferences.contrast == .increased)
+                Text("Дополнительный изгиб окна Metal. При сильном изгибе зоны клика могут сместиться относительно изображения.")
+                    .font(.caption).fixedSize(horizontal: false, vertical: true)
+                #endif
             }
             Toggle("Анимация луча", isOn: preferences.$beam)
                 .toggleStyle(.switch).disabled(preferences.reduceMotion)
