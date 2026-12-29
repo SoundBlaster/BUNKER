@@ -1,6 +1,9 @@
 import AppKit
 import DialogSearch
 import ZeroKitCore
+import SiloComponents
+import SiloCore
+import SiloZeroKit
 
 private typealias Ink = SIMD4<Float>
 private let mint = MetalPalette.mint
@@ -182,7 +185,9 @@ extension SearchPage {
                 if let fraction = status.fraction {
                     for index in 0..<20 {
                         let rect = CGRect(x: right - 318 + CGFloat(index * 10), y: strip.minY + 4, width: 7, height: 12)
-                        ctx.addRect(rect, fill: index < Int(fraction * 20) ? mint : rule)
+                        let lit = index < Int(fraction * 20)
+                        ctx.addRect(rect, fill: lit ? mint : rule)
+                        if lit { scaleLines(ctx, in: rect) }
                     }
                 }
                 ctx.registerHit(HitRegion(id: "sync-status", rectPt: CGRect(x: 152, y: strip.minY,
@@ -738,53 +743,123 @@ extension SearchPage {
                          x: box.minX + 196, size: 12, color: dim)
     }
 
+    /// Match the text pass in physical pixels before bloom and lens distortion.
+    private func scaleLines(_ ctx: RenderContext, in rect: CGRect) {
+        guard finish.phosphor.lines > 0 else { return }
+        let scale = CGFloat(ctx.scale)
+        let pitch = max(3, (GlyphLines.pitch * scale).rounded())
+        let depth = GlyphLines(strength: finish.phosphor.lines).depth(at: 17)
+        let ink = Ink(0, 0, 0, Float(depth))
+        var y = ceil(rect.minY * scale / pitch) * pitch
+        while y + 1 <= rect.maxY * scale {
+            ctx.addRect(CGRect(x: rect.minX, y: y / scale, width: rect.width, height: 1 / scale), fill: ink)
+            y += pitch
+        }
+    }
+
     private func displayPanel(_ ctx: RenderContext, _ viewport: CGSize) {
-        let box = modal(ctx, viewport, height: 444, width: 500)
-        let header = CGRect(origin: box.origin, size: CGSize(width: box.width, height: 58))
-        ctx.controlTitle("ЭФФЕКТЫ ДИСПЛЕЯ", in: header, x: box.minX + 22, size: 17, color: mint)
-        let values = frame.effects
-        for (i, id) in Self.controls.enumerated() {
-            let bottom = i >= 5
-            let y: CGFloat = bottom ? 384 : 58 + CGFloat(i) * 54
-            let x: CGFloat = id == "done" ? 256 : 20
-            let rect = CGRect(x: box.minX + x, y: box.minY + y, width: bottom ? 224 : 460, height: 42)
+        let size = DisplayPanel.size
+        let box = modal(ctx, viewport, height: size.height, width: size.width)
+        let layout = display.layout(frame, focus: focus)
+        let placement = SiloScenePlacement(origin: box.origin, clip: box)
+        for target in layout.targets {
+            let id = target.id
+            guard let rect = placement.visibleRect(target.frame) else { continue }
             let active = focus == id
             let enabled = frame.allows(id)
-            let ink = !enabled ? dim : active ? gold : light
-            let stroke = active ? gold : rule
-            ctx.addRect(rect, fill: active ? wash : base, border: stroke, borderWidthPt: 1)
-            if active { trace(ctx, rect, tint: stroke) }
-            func rowText(_ title: String, _ offset: CGFloat, _ tint: Ink) {
-                ctx.controlTitle(title, in: rect, x: box.minX + offset, size: 14, color: tint)
-            }
-            let title: String
-            switch id {
-            case "glow", "lines", "lens", "beam":
-                let level = values.level(id)
-                title = id == "beam" ? "ЯРКОСТЬ ЛУЧА" : id == "lens" ? "CRT-ЛИНЗА" : id == "glow" ? "СВЕЧЕНИЕ" : "ПОЛОСЫ"
-                if enabled {
-                    rowText("−", 150, ink)
-                    for j in 0..<20 {
-                        ctx.addRect(CGRect(x: rect.minX + 152 + CGFloat(j * 10), y: rect.minY + 14, width: 7, height: 14),
-                                    fill: j < Int((level * 20).rounded()) ? mint : rule)
-                    }
-                    rowText("+", 386, ink)
-                    rowText("\(Int((level * 100).rounded()))%", 426, ink)
-                } else { rowText(id == "beam" ? "УМЕНЬШЕНИЕ ДВИЖЕНИЯ" : "ПОВЫШЕННЫЙ КОНТРАСТ", 173, dim) }
-            case "preview": title = "BUNKER  /  АБВ 012      ↵ ПОВТОРИТЬ ЛУЧ"
-            case "defaults": title = "СБРОСИТЬ"
-            default: title = "ЗАКРЫТЬ    ESC"
-            }
-            rowText(title, x + 14, id == "preview" ? mint : ink)
-            let value: String? = switch id {
-            case "glow", "lines", "lens", "beam": "\(Int(((values.level(id)) * 100).rounded()))%"
-            default: nil
-            }
-            ctx.registerHit(HitRegion(id: id, rectPt: rect, zOrder: 12, role: .button, label: title, value: value,
+            ctx.addRect(rect, fill: active ? wash : base, border: active ? gold : rule, borderWidthPt: 1)
+            if active { trace(ctx, rect, tint: gold) }
+            let value = DisplayPanel.levels.contains(id) ? DisplayPanel.percent(frame.effects.level(id)) : nil
+            ctx.registerHit(HitRegion(id: id, rectPt: rect, zOrder: 12, role: .button, label: target.label, value: value,
                                       isFocused: active, isEnabled: enabled, isInteractive: enabled,
                                       suppressDefaultFocusRing: true))
         }
-        let hint = CGRect(x: box.minX, y: box.minY + 316, width: box.width, height: 68)
-        ctx.controlTitle("↑↓ ВЫБОР    ←→ ШАГ 5%    ПРОБЕЛ ПРИМЕНИТЬ", in: hint, x: box.minX + 30, size: 13, color: dim)
+        display.renderer.draw(layout.scene, into: ctx, placement: placement, textures: nil) { label in
+            // Static rows use the window scanline phase. A per-label clip would reset it.
+            ctx.alignedTitle(label.value, in: label.frame, size: label.size, alignment: label.alignment,
+                             color: label.color)
+        }
+        if finish.phosphor.lines > 0 {
+            for element in layout.scene.elements where element.ink == .phosphor {
+                if case let .fill(segment) = element.primitive {
+                    scaleLines(ctx, in: placement.rect(segment))
+                }
+            }
+        }
+    }
+}
+
+/// Local panel geometry stays independent of the viewport and the animated beam.
+@MainActor
+final class DisplayPanel {
+    static let size = CGSize(width: 500, height: 444)
+    static let scale = SiloLevelScale(steps: 20)
+    static let levels: Set<String> = ["glow", "lines", "lens", "beam"]
+    static let rows: [(id: String, title: String)] = [
+        ("glow", "СВЕЧЕНИЕ"), ("lines", "ПОЛОСЫ"), ("lens", "CRT-ЛИНЗА"), ("beam", "ЯРКОСТЬ ЛУЧА"),
+        ("preview", "BUNKER  /  АБВ 012      ↵ ПОВТОРИТЬ ЛУЧ"), ("defaults", "СБРОСИТЬ"), ("done", "ЗАКРЫТЬ    ESC")
+    ]
+    private static let track = CGRect(x: 172, y: 14, width: 200, height: 14)
+
+    static func step(atX x: CGFloat, viewportWidth: CGFloat) -> Int? {
+        let origin = ((viewportWidth - size.width) / 2).rounded()
+        return scale.step(atX: x - origin, in: track)
+    }
+
+    static func percent(_ level: Double) -> String { "\(Int((level * 100).rounded()))%" }
+
+    let renderer = SiloSceneRenderer { ink in
+        switch ink {
+        case .phosphor: mint
+        case .background: rule
+        case .cyan: dim
+        case .highlight: light
+        case .amber: gold
+        }
+    }
+
+    private struct DisplayLayoutKey: Equatable {
+        let effects: DisplayEffects
+        let focus: String
+        let reduceMotion: Bool
+        let highContrast: Bool
+    }
+    private var cache: (DisplayLayoutKey, SiloLayout)?
+
+    func layout(_ frame: SearchFrame, focus: String) -> SiloLayout {
+        let state = DisplayLayoutKey(effects: frame.effects, focus: focus, reduceMotion: frame.reduceMotion,
+                          highContrast: frame.highContrast)
+        if let cache, cache.0 == state { return cache.1 }
+        let layout = SiloLayout(size: Self.size) {
+            SiloPanel(border: nil) {
+                SiloText("ЭФФЕКТЫ ДИСПЛЕЯ", in: CGRect(x: 22, y: 0, width: 456, height: 58), size: 17, ink: .phosphor)
+                for (index, row) in Self.rows.enumerated() {
+                    let bottom = row.id == "defaults" || row.id == "done"
+                    let rect = CGRect(x: row.id == "done" ? 256 : 20, y: bottom ? 384 : 58 + index * 54,
+                                      width: bottom ? 224 : 460, height: 42)
+                    let enabled = frame.allows(row.id)
+                    let tint: SiloCore.Ink = !enabled ? .cyan : focus == row.id ? .amber : .highlight
+                    // Preserve disabled rows for accessibility. ZeroKit gates their actions and focus.
+                    SiloButton(row.title, id: row.id, in: rect, style: .plain,
+                               ink: row.id == "preview" ? .phosphor : tint, size: 14, alignment: .leading, titleInset: 14)
+                    if Self.levels.contains(row.id) {
+                        if enabled {
+                            let level = frame.effects.level(row.id)
+                            SiloText("−", in: CGRect(x: 150, y: rect.minY, width: 22, height: 42), ink: tint)
+                            Self.scale.bar(level: level, in: Self.track.offsetBy(dx: 0, dy: rect.minY))
+                            SiloText("+", in: CGRect(x: 386, y: rect.minY, width: 22, height: 42), ink: tint)
+                            SiloText(Self.percent(level), in: CGRect(x: 426, y: rect.minY, width: 54, height: 42), ink: tint)
+                        } else {
+                            SiloText(row.id == "beam" ? "УМЕНЬШЕНИЕ ДВИЖЕНИЯ" : "ПОВЫШЕННЫЙ КОНТРАСТ",
+                                     in: CGRect(x: 173, y: rect.minY, width: 300, height: 42), ink: .cyan)
+                        }
+                    }
+                }
+                SiloText("↑↓ ВЫБОР    ←→ ШАГ 5%    ПРОБЕЛ ПРИМЕНИТЬ",
+                         in: CGRect(x: 30, y: 316, width: 440, height: 68), size: 13, ink: .cyan)
+            }
+        }
+        cache = (state, layout)
+        return layout
     }
 }

@@ -704,3 +704,85 @@ func crtMapsMouseBeforeZeroKitHitTesting() throws {
         #expect(tail.w == 0.25 && tail.z < head.z)
     }
 }
+
+@MainActor
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func displayScaleUsesRenderedOriginAndRefreshesDisabledRows() throws {
+    let model = ArchiveModel()
+    let canvas = try ZeroKitCanvasView(frame: CGRect(x: 0, y: 0, width: 891, height: 551))
+    let page = SearchPage(model: model)
+    canvas.controller = page
+    page.update(SearchFrame(model, effects: .init(beamBrightness: 0)), canvas: canvas)
+    page.toggleDisplay()
+    var value: Double?
+    page.saveEffect = { key, v in if key == "display.glow" { value = v as? Double } }
+    for scale: Float in [1, 2] {
+        let snapshot = try canvas.captureHeadlessSnapshot(scaleOverride: scale)
+        let rows = snapshot.scene.hitRegions.filter { SearchPage.controls.contains($0.id) }
+        #expect(rows.map(\.id) == SearchPage.controls)
+        let glow = try #require(rows.first)
+        let start = glow.rectPt.minX + 152
+        for (offset, expected) in [(0.0, 0.0), (4.75, 0.0), (5, 0.05), (100, 0.5), (200, 1)] {
+            let point = CGPoint(x: start + offset, y: glow.rectPt.midY)
+            #expect(snapshot.scene.hitTest(pointPt: point)?.id == "glow")
+            value = nil
+            page.handleAction(id: "glow", pointPt: point, modifiers: [], clickCount: 1)
+            #expect(value == expected)
+        }
+    }
+    page.update(SearchFrame(model, reduceMotion: true, highContrast: true), canvas: canvas)
+    let scene = try canvas.captureHeadlessSnapshot().scene
+    for id in ["lines", "lens", "beam"] {
+        let row = try #require(scene.hitRegions.first { $0.id == id })
+        #expect(!row.isEnabled && !row.isInteractive)
+    }
+}
+
+@MainActor
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func scaleLinesFollowTextSettingsAndLeaveEmptySegmentsSmooth() throws {
+    let model = ArchiveModel()
+    let canvas = try ZeroKitCanvasView(frame: CGRect(x: 0, y: 0, width: 1140, height: 764))
+    let page = SearchPage(model: model)
+    canvas.controller = page
+    for panel in [false, true] {
+        if panel { page.toggleDisplay() }
+        for scale in [1, 2] {
+            func sample(_ lines: Double, contrast: Bool = false) throws -> (lit: [CGFloat], empty: [CGFloat]) {
+                var frame = SearchFrame(model, effects: .init(glow: 0, lines: lines, beamBrightness: 0.5),
+                                        highContrast: contrast)
+                frame.syncing = !panel
+                if !panel { frame.syncStatus = .init(title: "SYNC", fraction: 0.5) }
+                page.update(frame, canvas: canvas)
+                page.beamStart = nil
+                let shot = try canvas.captureHeadlessSnapshot(scaleOverride: Float(scale), timeOverride: 0)
+                let image = NSBitmapImageRep(cgImage: shot.image)
+                let x: Int, y: Int
+                if panel {
+                    let row = try #require(shot.scene.hitRegions.first { $0.id == "beam" })
+                    x = Int(row.rectPt.minX) + 155
+                    y = Int(row.rectPt.minY) + 15
+                } else {
+                    x = Int(canvas.bounds.width) - 330
+                    y = Int(canvas.bounds.height) - 37
+                }
+                func column(_ point: Int) throws -> [CGFloat] {
+                    try (0..<(10 * scale)).map { offset in
+                        try #require(image.colorAt(x: point * scale, y: y * scale + offset)).greenComponent
+                    }
+                }
+                return try (column(x), column(x + 150))
+            }
+            let off = try sample(0)
+            let normal = try sample(0.7)
+            let full = try sample(1)
+            let accessible = try sample(1, contrast: true)
+            #expect(Set(off.lit).count == 1)
+            #expect(off.lit == accessible.lit)
+            #expect(normal.empty == off.empty && full.empty == off.empty)
+            #expect(normal.lit.min()! < off.lit.min()!)
+            #expect(full.lit.min()! < normal.lit.min()!)
+            #expect(full.lit.max() == off.lit.max())
+        }
+    }
+}

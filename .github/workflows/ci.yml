@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: SoundBlaster/SiloUI
-          ref: 776317834f081c07a2b691f3eed635fec31d7fba
+          ref: 5d950c10e62194d75c898fd6f0ef12afd42cfb8c
           path: SiloUI
           persist-credentials: false
       - name: Test Debug and build Release
