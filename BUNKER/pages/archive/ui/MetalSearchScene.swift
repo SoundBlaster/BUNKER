@@ -254,13 +254,7 @@ extension SearchPage {
         panel(listRect, frame.term.isEmpty ? "НЕДАВНИЕ" : "РЕЗУЛЬТАТЫ", String(frame.hits.count), focus.hasPrefix("hit-"))
         let wide = inspector == nil && textRect.width > 460
         panel(textRect, "ПЕРЕПИСКА", frame.message == nil ? "" : "\(frame.total) СООБЩ.", focus == "reader", reserve: wide ? 129 : 60)
-        if frame.message != nil {
-            tool("inspect", "sidebar.right", inspector == nil ? "Показать инспектор" : "Скрыть инспектор",
-                 textRect.maxX - (wide ? 129 : 60), 167, shortcut: wide ? "ИНСПЕКТОР ⌘I" : "⌘I")
-        }
-        if inspector != nil { tool("close-inspector", "xmark", "Закрыть инспектор", right - 34, 167) }
-        // ZeroKit traverses hit regions in registration order. Emit the header
-        // controls first, then the three panel bodies from left to right.
+        // Register results and reader before the inspector controls for Tab traversal.
         results.updateExtents(content: resultRows.totalHeight, viewport: Float(listRect.height))
         if revealSelection, let index = frame.hits.firstIndex(where: { $0.id == frame.selected?.id }) {
             let top = resultRows.topY(for: index)
@@ -305,6 +299,7 @@ extension SearchPage {
                                       focusGroupID: "results"))
         }
         let x = textRect.minX + 17, width = textRect.width - 34
+        var readerNavigation: Bool?
         if let hit = frame.selected, let transcript = frame.transcript, let plan = frame.plan, !plan.blocks.isEmpty {
             let titleMatch = !frame.term.isEmpty && hit.title.localizedStandardContains(frame.term)
             label(hit.title, x, 212, 20, titleMatch ? gold : light, width - 118)
@@ -316,6 +311,7 @@ extension SearchPage {
             }
             ctx.addRect(CGRect(x: x, y: 267, width: width, height: 1), fill: rule)
             let showNavigation = book.visitedMessage != nil || !plan.matches.isEmpty
+            readerNavigation = showNavigation
             if showNavigation {
                 let index = book.fragment ?? plan.matches.firstIndex(of: plan.anchor ?? -1) ?? 0
                 let title = book.visitedMessage.map { "СООБЩЕНИЕ \($0 + 1) / \(frame.total)" }
@@ -384,13 +380,6 @@ extension SearchPage {
             }
             ctx.registerHit(HitRegion(id: "reader", rectPt: body, role: .button, label: hit.title,
                                       value: active.content, isFocused: focus == "reader", suppressDefaultFocusRing: true))
-            // Tab enters the transcript before its external link and fragment controls.
-            action("source", "↗ В CHATGPT", CGRect(x: x + width - 109, y: 222, width: 109, height: 29))
-            if showNavigation {
-                tool("origin", "arrow.up.to.line", "К исходному фрагменту", textRect.maxX - 112, 272)
-                tool("earlier", "chevron.up", "Назад по переписке", textRect.maxX - 76, 272)
-                tool("later", "chevron.down", "Далее по переписке", textRect.maxX - 40, 272)
-            }
         } else if frame.emptyConversation, let hit = frame.selected {
             let notice = "В ДИАЛОГЕ НЕТ СООБЩЕНИЙ"
             label(hit.title, x, 221, 20, light, width)
@@ -492,6 +481,20 @@ extension SearchPage {
                        CGRect(x: input.minX, y: box.maxY - 43, width: input.width, height: 33), primary: true)
             }
         }
+        // Keep reader and inspector search adjacent in ZeroKit's Tab order.
+        if let showNavigation = readerNavigation {
+            action("source", "↗ В CHATGPT", CGRect(x: x + width - 109, y: 222, width: 109, height: 29))
+            if showNavigation {
+                tool("origin", "arrow.up.to.line", "К исходному фрагменту", textRect.maxX - 112, 272)
+                tool("earlier", "chevron.up", "Назад по переписке", textRect.maxX - 76, 272)
+                tool("later", "chevron.down", "Далее по переписке", textRect.maxX - 40, 272)
+            }
+        }
+        if frame.message != nil {
+            tool("inspect", "sidebar.right", inspector == nil ? "Показать инспектор" : "Скрыть инспектор",
+                 textRect.maxX - (wide ? 129 : 60), 167, shortcut: wide ? "ИНСПЕКТОР ⌘I" : "⌘I")
+        }
+        if inspector != nil { tool("close-inspector", "xmark", "Закрыть инспектор", right - 34, 167) }
         for (rect, axis) in [(listRect, results), (textRect, reader)] where axis.maxOffset > 0 {
             let thumb = max(18, rect.height * CGFloat(axis.viewportExtent / axis.contentExtent))
             let y = rect.minY + (rect.height - thumb) * CGFloat(axis.offset / axis.maxOffset)
@@ -592,7 +595,8 @@ extension SearchPage {
             ctx.registerHit(HitRegion(id: id, rectPt: rect, role: .button,
                                       label: FilterMenuKind(rawValue: id)?.title ?? title,
                                       value: dropdown ? title : nil, isSelected: selected, isFocused: focused,
-                                      isEnabled: active, isInteractive: active, suppressDefaultFocusRing: true))
+                                      isEnabled: active, isInteractive: active, suppressDefaultFocusRing: true,
+                                      focusGroupID: "filters"))
             x = rect.maxX + (dropdown || id == "hybrid" ? 10 : 6)
         }
         for mode in Request.Mode.allCases {
