@@ -90,6 +90,9 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(changes["display.glow"] == 0.95)
     page.handleAction(id: "lens", pointPt: CGPoint(x: 1000, y: 0), modifiers: [], clickCount: 1)
     #expect(changes["display.lens"] == 0.05)
+    let midpoint = CGPoint(x: canvas.bounds.midX + 22, y: 0)
+    page.handleAction(id: "lens", pointPt: midpoint, modifiers: [], clickCount: 1)
+    #expect(changes["display.lens"] == 0.5)
     page.setFocus("glow")
     var writes = [String]()
     page.saveEffect = { key, _ in writes.append(key) }
@@ -519,7 +522,11 @@ func crtCurvesRailEndsAndRestoresFlatImage() throws {
             return try (top(30), top(445))
         }
         let flat = try rail(0)
+        let half = try rail(0.5)
         let curved = try rail(1)
+        #expect(half.edge > flat.edge && half.edge < curved.edge)
+        let sample = page.lens.scenePoint(CGPoint(x: 30, y: CGFloat(curved.edge) / CGFloat(scale)), size: canvas.bounds.size)
+        #expect(abs(sample.y * CGFloat(scale) - CGFloat(flat.edge)) <= 1)
         #expect(curved.edge >= flat.edge + 2 * Int(scale))
         #expect(curved.center == flat.center)
         let reset = try rail(0)
@@ -570,4 +577,41 @@ func displayButtonsCenterCapitalLetters() throws {
             #expect(abs(difference) <= 1, "\(id) at \(factor)×")
         }
     }
+}
+
+@Test @MainActor
+func crtMapsMouseBeforeZeroKitHitTesting() throws {
+    let size = CGSize(width: 1140, height: 764)
+    let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless,
+                          backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    let canvas = try ZeroKitCanvasView(frame: CGRect(origin: .zero, size: size))
+    window.contentView?.addSubview(canvas)
+    let model = ArchiveModel()
+    let page = SearchPage(model: model)
+    canvas.controller = page
+    page.update(SearchFrame(model, effects: .init(lens: 1)), canvas: canvas)
+    let scene = try canvas.captureHeadlessSnapshot(scaleOverride: 2, timeOverride: 0).scene
+    let button = try #require(scene.hitRegions.first { $0.id == "reload" })
+    let point = CGPoint(x: button.rectPt.minX - 4, y: button.rectPt.midY)
+    #expect(scene.hitTest(pointPt: point)?.id != "reload")
+    let x = 2 * point.x / size.width - 1
+    let y = 2 * point.y / size.height - 1
+    let debug20 = CGFloat(0.04 * 0.2)
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseDragged, .leftMouseUp, .mouseMoved] {
+        let event = try #require(NSEvent.mouseEvent(with: type, location: canvas.convert(point, to: nil),
+            modifierFlags: .shift, timestamp: 1, windowNumber: window.windowNumber, context: nil,
+            eventNumber: 1, clickCount: 2, pressure: 0))
+        let mapped = page.lens.mappedEvent(event, canvas: canvas)
+        let result = canvas.convert(mapped.locationInWindow, from: nil)
+        #expect(abs(result.x - point.x - debug20 * size.width * x * y * y) < 0.01)
+        #expect(abs(result.y - point.y - debug20 * size.height * y * x * x) < 0.01)
+        #expect(scene.hitTest(pointPt: result)?.id == "reload")
+        #expect(mapped.modifierFlags.contains(.shift))
+        #expect(mapped.type == type)
+        if type == .leftMouseDown { #expect(mapped.clickCount == 2) }
+    }
+    page.update(SearchFrame(model), canvas: canvas)
+    #expect(page.lens.scenePoint(point, size: size) == point)
 }

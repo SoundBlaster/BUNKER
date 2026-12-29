@@ -339,6 +339,13 @@ final class SearchPage: ZeroKitPageController {
             if id == "dismiss" || id == "done" { toggleDisplay() }
             else if !showingHelp, Self.controls.contains(id), frame.allows(id) {
                 setFocus(id)
+                if id == "lens", let canvas {
+                    let position = pointPt.x - (canvas.bounds.midX - 78)
+                    if (0...200).contains(position) {
+                        saveEffect("display.lens", Double(position / 10).rounded() / 20)
+                        return
+                    }
+                }
                 changeDisplay(pointPt.x < (canvas?.bounds.midX ?? 0) ? -1 : 1)
             }
             return
@@ -646,7 +653,9 @@ final class SearchPage: ZeroKitPageController {
             return
         }
         if phase == .began || phase == .mayBegin || !isPrecise {
-            if let point = canvas?.pointerPt {
+            if let raw = canvas?.pointerPt {
+                // ZeroKit sets pointerPt from the unmodified scroll event.
+                let point = lens.scenePoint(raw, size: viewportPt)
                 scrolling = inspectorRect.contains(point) ? "find" : textRect.contains(point) ? "reader" : "list"
             } else { scrolling = focus }
         }
