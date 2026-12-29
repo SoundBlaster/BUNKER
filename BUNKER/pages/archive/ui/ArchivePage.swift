@@ -6,6 +6,10 @@ import SiloInteraction
 import SwiftUI
 
 struct ArchivePage: View {
+    static func usesMetal(arguments: [String], canvas: Bool) -> Bool {
+        !canvas && !arguments.contains("--swiftui")
+    }
+
     private var preferences = DisplayPreferences()
     @State private var model = ArchiveModel()
     @State private var started = false
@@ -29,7 +33,7 @@ struct ArchivePage: View {
 
     var body: some View {
         Group {
-            if ProcessInfo.processInfo.arguments.contains("--metal-search"), !TerminalSurface.useCanvas {
+            if Self.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas) {
                 MetalSearch(model: model, choose: choose, reload: reload)
                     .ignoresSafeArea(.container, edges: .top)
             } else {

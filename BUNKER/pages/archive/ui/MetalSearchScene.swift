@@ -723,7 +723,7 @@ extension SearchPage {
     }
 
     private func displayPanel(_ ctx: RenderContext, _ viewport: CGSize) {
-        let box = modal(ctx, viewport, height: 390, width: 500)
+        let box = modal(ctx, viewport, height: 444, width: 500)
         func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ ink: Ink, size: CGFloat = 14) {
             ctx.drawText(value, xPt: Float(box.minX + x), yPt: Float(box.minY + y),
                          role: .monoMedium, sizePt: size, color: ink)
@@ -731,8 +731,8 @@ extension SearchPage {
         text("ЭФФЕКТЫ ДИСПЛЕЯ", 22, 18, mint, size: 17)
         let values = frame.effects
         for (i, id) in Self.controls.enumerated() {
-            let bottom = i >= 4
-            let y: CGFloat = bottom ? 330 : 58 + CGFloat(i) * 54
+            let bottom = i >= 5
+            let y: CGFloat = bottom ? 384 : 58 + CGFloat(i) * 54
             let x: CGFloat = id == "done" ? 256 : 20
             let rect = CGRect(x: box.minX + x, y: box.minY + y, width: bottom ? 224 : 460, height: 42)
             let active = focus == id
@@ -742,9 +742,9 @@ extension SearchPage {
             if active { trace(ctx, rect) }
             let title: String
             switch id {
-            case "glow", "lines":
-                let level = id == "glow" ? values.glow : values.lines
-                title = id == "glow" ? "СВЕЧЕНИЕ" : "ПОЛОСЫ"
+            case "glow", "lines", "lens":
+                let level = values.level(id)
+                title = id == "lens" ? "CRT-ЛИНЗА" : id == "glow" ? "СВЕЧЕНИЕ" : "ПОЛОСЫ"
                 if enabled {
                     text("−", 150, y + 11, ink)
                     for j in 0..<20 {
@@ -763,7 +763,7 @@ extension SearchPage {
             }
             text(title, x + 14, y + 11, id == "preview" ? mint : ink)
             let value: String? = switch id {
-            case "glow", "lines": "\(Int(((id == "glow" ? values.glow : values.lines) * 100).rounded()))%"
+            case "glow", "lines", "lens": "\(Int(((values.level(id)) * 100).rounded()))%"
             case "beam": values.beam ? "Вкл" : "Выкл"
             default: nil
             }
@@ -771,6 +771,6 @@ extension SearchPage {
                                       isFocused: active, isEnabled: enabled, isInteractive: enabled,
                                       suppressDefaultFocusRing: true))
         }
-        text("↑↓ ВЫБОР    ←→ ШАГ 5%    ПРОБЕЛ ПРИМЕНИТЬ", 30, 288, dim, size: 13)
+        text("↑↓ ВЫБОР    ←→ ШАГ 5%    ПРОБЕЛ ПРИМЕНИТЬ", 30, 342, dim, size: 13)
     }
 }

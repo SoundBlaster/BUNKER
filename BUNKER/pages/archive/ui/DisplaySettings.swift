@@ -13,6 +13,7 @@ struct DisplaySettings: View {
                     let defaults = DisplayEffects()
                     preferences.lines = defaults.lines
                     preferences.glow = defaults.glow
+                    preferences.lens = defaults.lens
                     preferences.beam = defaults.beam
                     preview += 1
                 }.buttonStyle(.plain).foregroundStyle(Panel.mint)
@@ -33,6 +34,10 @@ struct DisplaySettings: View {
             level("Полосы текста", preferences.$lines)
                 .disabled(preferences.contrast == .increased)
             level("Свечение", preferences.$glow)
+            if ArchivePage.usesMetal(arguments: ProcessInfo.processInfo.arguments, canvas: TerminalSurface.useCanvas) {
+                level("CRT-линза", preferences.$lens)
+                    .disabled(preferences.contrast == .increased)
+            }
             Toggle("Анимация луча", isOn: preferences.$beam)
                 .toggleStyle(.switch).disabled(preferences.reduceMotion)
                 .onChange(of: preferences.beam) { preview += 1 }
