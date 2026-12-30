@@ -220,7 +220,8 @@ final class SearchPage: ZeroKitPageController {
     }
     private var bookmarks = [UUID: Bookmark]()
     private var submitted: Request?
-    var resultRows = VirtualListLayout()
+    var resultList = SiloVirtualList()
+    var resultRows: VirtualListLayout { resultList.layout }
     static func rowHeight(_ hit: Hit) -> Float {
         hit.role != "title" && hit.snippet?.isEmpty == false ? 102 : 62
     }
@@ -330,7 +331,7 @@ final class SearchPage: ZeroKitPageController {
         }
         if initial || frame.hits.count != next.hits.count || frame.request != next.request ||
             !frame.hits.elementsEqual(next.hits, by: { Self.rowHeight($0) == Self.rowHeight($1) }) {
-            resultRows.rebuild(heights: next.hits.map { Self.rowHeight($0) })
+            resultList.rebuild(heights: next.hits.map { Self.rowHeight($0) })
         }
         frame = next
         if let id = resumeReader {
