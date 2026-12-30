@@ -24,6 +24,7 @@
 		6167AFD8E6BF490F7E624C06 /* InspectorBorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2E04B4542F8CDBB757635E /* InspectorBorder.swift */; };
 		635DBEA418610CA36F40E235 /* MetalLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92CC4277474C8D31A70E05A5 /* MetalLock.swift */; };
 		6B21DBED20DBD8F77A1B6332 /* DisplaySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CC6B5FB563C2B4EAC572EBC /* DisplaySettings.swift */; };
+		7098C0571695383064E4AC98 /* MetalSearchPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1DE98352EF474B65156F635 /* MetalSearchPanels.swift */; };
 		7AC13E3F2082ECC96DE294E9 /* SiloCore in Frameworks */ = {isa = PBXBuildFile; productRef = A6A05230079C8BF6A3305CA1 /* SiloCore */; };
 		7BC74BCD0E681A2C0002A120 /* DialogSearch in Frameworks */ = {isa = PBXBuildFile; productRef = C862F3CAAC8BAECF6F99EA61 /* DialogSearch */; };
 		853F0384EC6BF7FA359D5235 /* ArchiveModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE59069A67E9AAD3BB213888 /* ArchiveModel.swift */; };
@@ -95,6 +96,7 @@
 		92CC4277474C8D31A70E05A5 /* MetalLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalLock.swift; sourceTree = "<group>"; };
 		9465F821FA7C361E3EBDBAAC /* DialogSearch */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DialogSearch; path = Packages/DialogSearch; sourceTree = SOURCE_ROOT; };
 		9CC6B5FB563C2B4EAC572EBC /* DisplaySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaySettings.swift; sourceTree = "<group>"; };
+		A1DE98352EF474B65156F635 /* MetalSearchPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalSearchPanels.swift; sourceTree = "<group>"; };
 		A24BE0E9BB7E45C9A083E97F /* Terminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Terminal.swift; sourceTree = "<group>"; };
 		B5F82FE6D5FE0E559F7DDE2B /* MetalSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalSearchTests.swift; sourceTree = "<group>"; };
 		B910005BAA6063EF8928CFE5 /* SiloCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SiloCore; path = ../SiloUI/Packages/SiloCore; sourceTree = SOURCE_ROOT; };
@@ -175,6 +177,7 @@
 				1FC1606D4610CD4EA8B5CC66 /* MetalFilters.swift */,
 				92CC4277474C8D31A70E05A5 /* MetalLock.swift */,
 				051DE35ED46A4728AD523AD6 /* MetalSearch.swift */,
+				A1DE98352EF474B65156F635 /* MetalSearchPanels.swift */,
 				CA41336A05473B2A247E9A66 /* MetalSearchScene.swift */,
 				7C8217212B76D585E2CE7BBC /* MetalTranscript.swift */,
 			);
@@ -497,6 +500,7 @@
 				CCA19CB8576DED4CD1BFB4A7 /* MetalFilters.swift in Sources */,
 				635DBEA418610CA36F40E235 /* MetalLock.swift in Sources */,
 				51D249177BEE4CEB3E0B54E7 /* MetalSearch.swift in Sources */,
+				7098C0571695383064E4AC98 /* MetalSearchPanels.swift in Sources */,
 				F47FCE4F9D10243302038EED /* MetalSearchScene.swift in Sources */,
 				14AB99EA6E1B8B4D3E859E2D /* MetalTranscript.swift in Sources */,
 				9E38E8E3EBD13F87AFA2FE0C /* Reader.swift in Sources */,
