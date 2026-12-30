@@ -1,6 +1,9 @@
 # BUNKER
 
-Нативный клиент для поиска по локальному архиву ChatGPTDialogs на macOS 15+. Поиск работает локально. По команде пользователя ChatGPTDialogs обновляет архив из ChatGPT. Интерфейс на русском языке.
+BUNKER — клиент для macOS 15+ с русским интерфейсом. Он читает локальный архив [ChatGPTDialogs](https://github.com/SoundBlaster/ChatGPTDialogs).
+
+> [!IMPORTANT]
+> **Для поиска по всему архиву нужен отдельный компонент ChatGPTDialogs — `CloudSearchMCP`.** Он не входит в BUNKER. Приложение запускает его локально из `~/.local/bin/CloudSearchMCP`. Для чтения сохранённых бесед и поиска внутри одной беседы через инспектор достаточно самого архива.
 
 ![BUNKER на macOS — результаты поиска SiloUI, переписка и инспектор с поиском по фразе «векторного дисплея»](Docs/screens/bunker.png)
 
@@ -9,6 +12,29 @@
 Откройте скачанный HTML в браузере. Для упражнений интернет и доступ к вашему архиву не нужны.
 
 [Руководство со снимками экрана](Docs/Runbook.md) охватывает 13 сценариев и содержит [учебный архив](Docs/Runbook.md#demo). Для поиска внутри выбранной беседы откройте [инспектор](Docs/Runbook.md#s13) через `⇧⌘F`.
+
+## Что установить перед запуском
+
+Подготовьте архив по [инструкции ChatGPTDialogs](https://github.com/SoundBlaster/ChatGPTDialogs#readme) или возьмите [учебный архив](Docs/Runbook.md#demo).
+
+| Задача | Что понадобится помимо BUNKER |
+| --- | --- |
+| Читать недавние беседы и искать в инспекторе (`⇧⌘F`) | Локальный архив с `catalog.json` и папкой `dialogs` |
+| Искать по всему архиву в режиме «Точный» | Архив и `CloudSearchMCP`. Интернет и Qdrant для поиска не нужны |
+| Искать «По смыслу» или в режиме «Гибридный» | Архив, `CloudSearchMCP` и [локальный RAG с готовым индексом](https://github.com/SoundBlaster/ChatGPTDialogs/blob/main/CloudSearchMCP/RAG.md) |
+| [Синхронизировать с ChatGPT](#синхронизация) (`⇧⌘R`) | Настроенная рабочая копия ChatGPTDialogs с `make sync-ui`, авторизация и интернет |
+
+### Установка CloudSearchMCP
+
+В корне рабочей копии ChatGPTDialogs выполните команды со Swift 6.2.3 или новее.
+
+```bash
+swift build --package-path CloudSearchMCP -c release
+mkdir -p "$HOME/.local/bin"
+install -m 755 CloudSearchMCP/.build/release/CloudSearchMCP "$HOME/.local/bin/CloudSearchMCP"
+```
+
+BUNKER сам подключается к серверу через стандартные потоки ввода и вывода по Model Context Protocol (MCP). Регистрировать сервер в Codex для этого не нужно.
 
 ## Как попробовать
 
@@ -107,7 +133,7 @@
 
 ### Поиск на одной поверхности Metal
 
-По умолчанию включён Metal. Для эксперимента на [учебном архиве](Docs/Runbook.md#demo) добавьте `--temporary --dialogs <путь-к-dialogs>`. Для точного поиска нужен локальный CloudSearchMCP.
+По умолчанию включён Metal. Для эксперимента на [учебном архиве](Docs/Runbook.md#demo) добавьте `--temporary --dialogs <путь-к-dialogs>`. Для поиска по всему учебному архиву [установите CloudSearchMCP](#установка-cloudsearchmcp).
 
 1. Нажмите ⌘O для выбора архива. ⌘R перечитывает файлы на диске, а ⇧⌘R запускает [синхронизацию с ChatGPT](Docs/Runbook.md#s02).
 2. Нажмите ⌘F, введите «послесвечение» и нажмите Enter. Выдача обновляется и при вводе.
