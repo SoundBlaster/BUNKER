@@ -282,6 +282,21 @@ func metalSearchTracksKeyboardSelectionAndScroll() async throws {
     #expect(lastMatch.hitRegions.contains { $0.id == "inspect-219" })
     #expect(page.previews.rows.count < 20)
     #expect(page.inspection.offset > 0)
+    // Manual scrolling leaves the search cursor on the last hit. A resize
+    // preserves the viewport instead of revealing the cursor again.
+    page.inspection.offset = page.previews.layout.topY(for: 100) + 4
+    _ = try render()
+    let beforeResize = page.previews.layout.index(atY: page.inspection.offset)
+    let oldSize = canvas.frame.size
+    for width: CGFloat in [1200, 940, 1140, oldSize.width] {
+        canvas.setFrameSize(CGSize(width: width, height: oldSize.height))
+        _ = try render()
+        #expect(page.previews.layout.index(atY: page.inspection.offset) == beforeResize)
+        #expect(abs(page.inspection.offset - page.previews.layout.topY(for: beforeResize) - 4) <= 1)
+        #expect(page.inspector?.cursor == 219)
+    }
+    page.revealInspector = true
+    _ = try render()
     key(kVK_Return)
     _ = try render()
     #expect(page.reader.offset > originalOffset)
@@ -851,4 +866,67 @@ func syncDelayKeepsOneOrbitAndStopsAtFirstDeterminateFrame() async throws {
     page.update(frame, canvas: canvas)
     #expect(page.syncOrbitStart == nil)
     #expect(!page.step(dt: 0.016, viewportPt: size, now: 0))
+}
+
+@MainActor
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func tenThousandMessagesKeepSourceAnchorsAcrossReflowAndJumps() throws {
+    let id = UUID()
+    let messages = (0..<10_000).map { index in
+        let line = "Строка \(index) 👨‍👩‍👧‍👦 и е\u{301}.\n"
+        let text = index == 8_000 ? String(repeating: String(line.dropLast()), count: 180) : line
+        return ["messageId": String(index), "role": "user", "content": text]
+    }
+    let decoder = JSONDecoder()
+    let record: [String: Any] = ["conversationId": id.uuidString, "title": "Synthetic", "messages": messages]
+    let transcript = try decoder.decode(Transcript.self, from: JSONSerialization.data(withJSONObject: record))
+    let hit = try decoder.decode(Hit.self, from: Data(#"{"conversationId":"\#(id)","title":"Synthetic"}"#.utf8))
+    let plan = ReadingPlan(transcript, hit: hit, term: "")
+    let atlas = GlyphAtlas(device: try #require(MTLCreateSystemDefaultDevice()))
+    let book = MetalTranscript()
+    var axis = ScrollAxisState()
+    let first = try #require(book.blockIndex(for: 8_000, utf16: 0, in: plan))
+    #expect(plan.blocks[first].first)
+    let cut = book.bases[first + 1]
+    #expect(cut > 0)
+    #expect(book.blockIndex(for: 8_000, utf16: cut, in: plan) == first + 1)
+    let source = cut + 311
+    book.pending = .init(messageID: "8000", utf16: source, inset: 3)
+    book.selection.anchor = TextSelectionAnchor(blockIndex: 8_000, utf16Offset: cut - 2)
+    book.selection.head = TextSelectionAnchor(blockIndex: 8_000, utf16Offset: cut + 2)
+
+    func render(_ width: CGFloat, _ height: Float) {
+        let before = book.measurements
+        let visible = book.prepare(plan: plan, transcript: transcript, width: width, height: height,
+                                   term: "", atlas: atlas, axis: &axis)
+        #expect(visible.allSatisfy { book.rows[$0] != nil })
+        #expect(visible.count < 32)
+        #expect(book.measurements - before < 40)
+        #expect(book.rows.count <= 64)
+        #expect(axis.viewportExtent == height)
+    }
+    for width: CGFloat in [380, 740, 305, 525, 380] {
+        render(width, 430)
+        #expect(book.current?.messageID == "8000")
+        #expect(book.current?.utf16 == source)
+        #expect(abs((book.current?.inset ?? 100) - 3) <= 1)
+        let offset = axis.offset
+        let measured = book.measurements
+        render(width, 430)
+        #expect(book.measurements == measured)
+        #expect(abs(axis.offset - offset) <= 1)
+    }
+    let saved = try #require(book.current)
+    for destination in stride(from: 0, to: 9_999, by: 500) {
+        book.pending = .init(messageID: String(destination), utf16: 0, inset: -MetalTranscript.headerHeight,
+                             messageIndex: destination)
+        render(380, 290)
+        #expect(book.current?.messageID == String(destination))
+    }
+    book.pending = saved
+    render(380, 430)
+    #expect(book.current?.messageID == saved.messageID && book.current?.utf16 == saved.utf16)
+    #expect(abs((book.current?.inset ?? 100) - saved.inset) <= 1)
+    #expect(book.selection.anchor?.utf16Offset == cut - 2)
+    #expect(book.selection.head?.utf16Offset == cut + 2)
 }

@@ -216,15 +216,11 @@ extension SearchPage {
         let wide = inspector == nil && textRect.width > 460
         panel(textRect, "ПЕРЕПИСКА", frame.message == nil ? "" : "\(frame.total) СООБЩ.", focus == "reader", reserve: wide ? 129 : 60)
         // Register results and reader before the inspector controls for Tab traversal.
-        results.updateExtents(content: resultRows.totalHeight, viewport: Float(listRect.height))
-        if revealSelection, let index = frame.hits.firstIndex(where: { $0.id == frame.selected?.id }) {
-            let top = resultRows.topY(for: index)
-            let bottom = top + Self.rowHeight(frame.hits[index])
-            results.offset = max(0, min(top, max(results.offset, bottom - results.viewportExtent)))
-            revealSelection = false
-        }
+        let target = revealSelection ? frame.hits.firstIndex { $0.id == frame.selected?.id } : nil
+        if target != nil { revealSelection = false }
+        let range = resultList.prepare(axis: &results, viewport: Float(listRect.height), target: target)
         let clip = listRect.insetBy(dx: 1, dy: 1)
-        for i in resultRows.visibleRange(scrollOffsetY: results.offset, viewportHeight: results.viewportExtent, overscan: 0) {
+        for i in range {
             let hit = frame.hits[i], id = Self.rowID(hit)
             let y = listRect.minY + CGFloat(resultRows.topY(for: i) - results.offset)
             let row = CGRect(x: listRect.minX, y: y, width: listRect.width, height: CGFloat(Self.rowHeight(hit)))
@@ -429,11 +425,7 @@ extension SearchPage {
                 ctx.registerHit(HitRegion(id: id, rectPt: hit, role: .button, label: preview.text,
                                           isSelected: selected, isFocused: focus == id, focusGroupID: following ? nil : "matches"))
             }
-            if inspection.maxOffset > 0 {
-                let thumb = max(15, zone.height * CGFloat(inspection.viewportExtent / inspection.contentExtent))
-                let y = zone.minY + (zone.height - thumb) * CGFloat(inspection.offset / inspection.maxOffset)
-                ctx.addRect(CGRect(x: zone.maxX - 5, y: y, width: 3, height: thumb), fill: mint)
-            }
+            scrollBar(ctx, in: zone, axis: inspection, inset: 5, minimum: 15)
             if inspector.canCopy {
                 let number = String(format: "%03d", (inspector.selection?.message ?? 0) + 1)
                 action("quote", "❝ КОПИРОВАТЬ № " + number + "    ⇧⌘C",
@@ -454,16 +446,24 @@ extension SearchPage {
                  textRect.maxX - (wide ? 129 : 60), 167, shortcut: wide ? "ИНСПЕКТОР ⌘I" : "⌘I")
         }
         if inspector != nil { tool("close-inspector", "xmark", "Закрыть инспектор", right - 34, 167) }
-        for (rect, axis) in [(listRect, results), (textRect, reader)] where axis.maxOffset > 0 {
-            let thumb = max(18, rect.height * CGFloat(axis.viewportExtent / axis.contentExtent))
-            let y = rect.minY + (rect.height - thumb) * CGFloat(axis.offset / axis.maxOffset)
-            ctx.addRect(CGRect(x: rect.maxX - 6, y: y, width: 3, height: thumb), fill: mint)
-        }
+        scrollBar(ctx, in: listRect, axis: results)
+        scrollBar(ctx, in: textRect, axis: reader)
         footer()
     }
 }
 
 extension SearchPage {
+
+    private func scrollBar(_ ctx: RenderContext, in box: CGRect, axis: ScrollAxisState,
+                           inset: CGFloat = 6, minimum: CGFloat = 18) {
+        guard axis.maxOffset > 0 else { return }
+        let track = CGRect(x: box.width - inset, y: 0, width: 3, height: box.height)
+        let layout = SiloLayout(size: box.size) {
+            SiloScrollBar(in: track, content: CGFloat(axis.contentExtent), viewport: CGFloat(axis.viewportExtent),
+                          offset: CGFloat(axis.offset), minimumLength: minimum)
+        }
+        panels.renderer.draw(layout.scene, into: ctx, placement: .init(origin: box.origin), textures: nil)
+    }
 
     private var footerHints: String {
         let hints: String
