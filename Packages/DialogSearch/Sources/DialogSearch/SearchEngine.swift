@@ -5,7 +5,10 @@ import System
 /// One local server per open archive. Queries and results only travel over its pipes.
 public actor SearchEngine {
     private final class Session: Sendable {
-        let client = Client(name: "BUNKER", version: "0.1.0")
+        let client = Client(
+            name: "BUNKER",
+            version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        )
         let input = Pipe()
         let output = Pipe()
         let process = Process()

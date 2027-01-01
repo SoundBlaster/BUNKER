@@ -485,10 +485,10 @@ func metalSearchOpensDemoMatch() async throws {
     page.toggleDisplay()
     #expect(page.focus == "reader")
     page.setFocus("find")
+    let matchScene = try canvas.captureHeadlessSnapshot(scaleOverride: 1).scene
     #expect(page.previews.rows[0]?.height == 77)
     #expect(page.previews.rows[1]?.height == 113)
     #expect(page.previews.layout.totalHeight == 190)
-    let matchScene = try canvas.captureHeadlessSnapshot(scaleOverride: 1).scene
     for id in ["clear-query", "clear-find", "origin", "earlier", "later", "following"] {
         let button = try #require(matchScene.hitRegions.first { $0.id == id })
         #expect(matchScene.hitTest(pointPt: button.screenCenterPt)?.id == id)
