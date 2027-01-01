@@ -55,8 +55,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.bunker
         INFOPLIST_KEY_CFBundleDisplayName: BUNKER
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: 2
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSRemovableVolumesUsageDescription: BUNKER читает выбранную локальную копию ваших диалогов.
   BUNKERTests:
