@@ -69,4 +69,5 @@ jobs:
           args=(-project BUNKER.xcodeproj -scheme BUNKER -destination 'platform=macOS,arch=arm64'
                 -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution -quiet)
           xcodebuild test "${args[@]}" -configuration Debug -parallel-testing-enabled NO
-          xcodebuild build "${args[@]}" -configuration Release CODE_SIGNING_ALLOWED=NO
+          xcodebuild build "${args[@]}" -configuration Release CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO -derivedDataPath "$RUNNER_TEMP/BunkerBuild"
+          test "$(lipo -archs "$RUNNER_TEMP/BunkerBuild/Build/Products/Release/BUNKER.app/Contents/MacOS/BUNKER")" = arm64
