@@ -1,6 +1,6 @@
 # BUNKER
 
-BUNKER — клиент для macOS 15+ с русским интерфейсом. Он читает локальный архив [ChatGPTDialogs](https://github.com/SoundBlaster/ChatGPTDialogs).
+BUNKER — клиент для Mac с Apple Silicon (macOS 15+) с русским интерфейсом. Он читает локальный архив [ChatGPTDialogs](https://github.com/SoundBlaster/ChatGPTDialogs).
 
 > [!IMPORTANT]
 > **Для поиска по всему архиву нужен отдельный компонент ChatGPTDialogs — `CloudSearchMCP`.** Он не входит в BUNKER. Приложение запускает его локально из `~/.local/bin/CloudSearchMCP`. Для чтения сохранённых бесед и поиска внутри одной беседы через инспектор достаточно самого архива.
